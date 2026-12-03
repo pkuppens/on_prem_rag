@@ -62,7 +62,7 @@ updates:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
         update-types: ["major"]
       eslint-major:
-        patterns: ["eslint", "eslint-plugin-*", "@typescript-eslint/*"]
+        patterns: ["eslint", "eslint-plugin-*", "@eslint/*", "typescript-eslint"]
         update-types: ["major"]
       frontend-dependencies:
         patterns: ["*"]

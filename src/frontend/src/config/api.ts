@@ -6,7 +6,6 @@
  */
 
 // Environment detection
-const isDevelopment = import.meta.env.DEV;
 const isProduction = import.meta.env.PROD;
 
 // API Configuration

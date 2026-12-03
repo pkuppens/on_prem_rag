@@ -1,35 +1,28 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import { AuthContext, type User } from './useAuth';
 
 const authBaseUrl = import.meta.env.VITE_AUTH_URL || 'http://localhost:9181';
 
-interface User {
-  id: number;
-  username: string;
-  email?: string;
-  roles: string;
-}
-
-interface AuthContextValue {
-  user: User | null;
-  token: string | null;
-  login: (username: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-
-export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('AuthContext not provided');
-  return ctx;
+const readStoredToken = () => {
+  const stored = localStorage.getItem('auth_token');
+  const exp = localStorage.getItem('auth_expires');
+  return stored && exp && Date.now() < Number(exp) ? stored : null;
 };
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  const [storedToken] = useState(readStoredToken);
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(storedToken);
 
-  const logout = async () => {
+  const clearSession = useCallback(() => {
+    setUser(null);
+    setToken(null);
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_expires');
+  }, []);
+
+  const logout = useCallback(async () => {
     if (token) {
       try {
         await axios.post(
@@ -41,11 +34,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         /* ignore */
       }
     }
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_expires');
-  };
+    clearSession();
+  }, [token, clearSession]);
 
   const login = async (username: string, password: string) => {
     const res = await axios.post(`${authBaseUrl}/login`, {
@@ -63,18 +53,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
-    const stored = localStorage.getItem('auth_token');
-    const exp = localStorage.getItem('auth_expires');
-    if (stored && exp && Date.now() < Number(exp)) {
-      setToken(stored);
-      axios
-        .get<User>(`${authBaseUrl}/me`, {
-          headers: { Authorization: `Bearer ${stored}` },
-        })
-        .then((res) => setUser(res.data))
-        .catch(() => logout());
-    }
-  }, []);
+    if (!storedToken) return;
+    axios
+      .get<User>(`${authBaseUrl}/me`, {
+        headers: { Authorization: `Bearer ${storedToken}` },
+      })
+      .then((res) => setUser(res.data))
+      .catch(clearSession);
+  }, [storedToken, clearSession]);
 
   useEffect(() => {
     const updateExpiry = () => {
@@ -95,7 +81,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       document.removeEventListener('keydown', updateExpiry);
       clearInterval(interval);
     };
-  }, [token]);
+  }, [token, logout]);
 
   return (
     <AuthContext.Provider value={{ user, token, login, logout }}>

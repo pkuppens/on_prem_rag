@@ -21,10 +21,10 @@ export const ThemeTestPage = () => {
           <Typography variant="h4" gutterBottom>
             Theme Selector Test Page
           </Typography>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{ mb: 2 }}>
             This page tests the ThemeSelector component in isolation without authentication.
           </Typography>
-          <Typography variant="body2" color="text.secondary" paragraph>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Current theme mode: <strong>{mode}</strong>
           </Typography>
           <Box sx={{ mt: 3 }}>

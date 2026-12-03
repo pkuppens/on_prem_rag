@@ -3,12 +3,22 @@ import Logger from '../utils/logger';
 
 interface WebSocketMessage {
   type: string;
-  data: any;
+  data: unknown;
+}
+
+/** Message pushed by the backend; upload progress updates carry the optional file fields. */
+export interface IncomingMessage {
+  type?: string;
+  data?: unknown;
+  file_id?: string;
+  progress?: number;
+  error?: string;
+  isComplete?: boolean;
 }
 
 interface UseWebSocketOptions {
   url: string;
-  onMessage?: (data: any) => void;
+  onMessage?: (data: IncomingMessage) => void;
   onError?: (error: Event) => void;
   onOpen?: () => void;
   onClose?: () => void;
@@ -35,8 +45,8 @@ export function useWebSocket({
 }: UseWebSocketOptions): UseWebSocketReturn {
   const [isConnected, setIsConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const pingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptsRef = useRef(0);
   const isConnectingRef = useRef(false);
   const currentUrlRef = useRef<string>(url);
@@ -84,6 +94,9 @@ export function useWebSocket({
     clearTimeouts();
     pingTimeoutRef.current = setInterval(sendPing, pingInterval);
   }, [clearTimeouts, sendPing, pingInterval]);
+
+  // Lets the close handler reconnect without `connect` referencing itself
+  const connectRef = useRef<() => void>(() => {});
 
   // Connect to WebSocket - now stable and doesn't depend on callbacks
   const connect = useCallback(() => {
@@ -159,7 +172,7 @@ export function useWebSocket({
           });
 
           reconnectTimeoutRef.current = setTimeout(() => {
-            connect();
+            connectRef.current();
           }, reconnectInterval);
         }
       };
@@ -168,6 +181,10 @@ export function useWebSocket({
       isConnectingRef.current = false;
     }
   }, [url, reconnectInterval, maxReconnectAttempts, setupPingInterval, clearTimeouts]);
+
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   // Manual reconnect function
   const reconnect = useCallback(() => {
@@ -219,7 +236,7 @@ export function useWebSocket({
         wsRef.current.close();
       }
     };
-  }, [url]); // Only depend on URL changes
+  }, [url, connect, clearTimeouts]);
 
   return {
     isConnected,

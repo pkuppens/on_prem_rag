@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Document, Page } from 'react-pdf';
 import { Container, Typography, Paper, Box, Button, Alert, CircularProgress, Link } from '@mui/material';
 import { FileDropzone } from '../components/upload/FileDropzone';
@@ -28,20 +28,21 @@ export const PDFTestPage = () => {
   const [currentPdfUrl, setCurrentPdfUrl] = useState<string>(TEST_PDF_URL);
 
   // WebSocket setup for upload progress using the custom hook
-  const { isConnected: wsConnected } = useWebSocket({
+  useWebSocket({
     url: apiUrls.uploadProgressWebSocket(),
     onMessage: (data) => {
       Logger.debug('Received progress update', 'PDFTestPage.tsx', 'useWebSocket.onMessage', 27, data);
 
       // Validate the data before setting it
-      if (data && data.file_id) {
+      const fileId = data?.file_id;
+      if (fileId) {
         const progress = typeof data.progress === 'number' && !isNaN(data.progress)
           ? Math.max(0, Math.min(100, data.progress))
           : 0;
 
         setUploadProgress(prev => ({
           ...prev,
-          [data.file_id]: {
+          [fileId]: {
             progress: progress,
             error: data.error || undefined,
             isComplete: Boolean(data.isComplete)

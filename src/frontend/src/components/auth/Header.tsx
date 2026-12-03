@@ -1,60 +1,13 @@
-import { AppBar, Box, Button, Toolbar, Typography, Chip, Tooltip, Link } from '@mui/material';
-import { useAuth } from './AuthContext';
+import { AppBar, Box, Button, Toolbar, Typography, Tooltip, Link } from '@mui/material';
+import { useAuth } from './useAuth';
 import { LoginForm } from './LoginForm';
 import { useState } from 'react';
-import { useBackendStatus } from '../../hooks/useBackendStatus';
-import WifiIcon from '@mui/icons-material/Wifi';
-import WifiOffIcon from '@mui/icons-material/WifiOff';
-import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
 import { BackendStatus } from '../BackendStatus';
 import { apiUrls } from '../../config/api';
 
 export const Header = () => {
   const { user, logout } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
-  const { isBackendRunning, isChecking } = useBackendStatus();
-
-  const getBackendStatusChip = () => {
-    if (isChecking) {
-      return (
-        <Tooltip title="Checking backend connection..." arrow>
-          <Chip
-            icon={<HourglassEmptyIcon />}
-            label="Checking..."
-            size="small"
-            color="default"
-            variant="outlined"
-          />
-        </Tooltip>
-      );
-    }
-
-    if (isBackendRunning) {
-      return (
-        <Tooltip title="Backend is running" arrow>
-          <Chip
-            icon={<WifiIcon />}
-            label="Backend Online"
-            size="small"
-            color="success"
-            variant="outlined"
-          />
-        </Tooltip>
-      );
-    }
-
-    return (
-      <Tooltip title="Backend is offline. Please start the backend server at http://localhost:8000" arrow>
-        <Chip
-          icon={<WifiOffIcon />}
-          label="Backend Offline"
-          size="small"
-          color="error"
-          variant="outlined"
-        />
-      </Tooltip>
-    );
-  };
 
   return (
     <AppBar position="static" color="transparent" elevation={0}>

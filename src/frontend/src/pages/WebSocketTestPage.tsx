@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
-import { Container, Typography, Paper, Box, Button, Alert, Chip } from '@mui/material';
+import { useState } from 'react';
+import { Container, Typography, Paper, Box, Button, Chip } from '@mui/material';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { apiUrls } from '../config/api';
-import Logger from '../utils/logger';
 
 export const WebSocketTestPage = () => {
   const [messages, setMessages] = useState<string[]>([]);

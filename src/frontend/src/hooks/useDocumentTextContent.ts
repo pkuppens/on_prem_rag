@@ -9,42 +9,35 @@ export function useDocumentTextContent(
   documentName: string | null,
   enabled: boolean
 ): { content: string | null; loading: boolean; error: string | null } {
-  const [content, setContent] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const requested = enabled ? documentName : null;
+  const [result, setResult] = useState<{ name: string; content: string | null; error: string | null } | null>(null);
 
   useEffect(() => {
-    if (!documentName || !enabled) {
-      setContent(null);
-      setLoading(false);
-      setError(null);
-      return;
-    }
+    if (!requested) return;
 
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-
-    fetch(apiUrls.fileAsText(documentName))
+    fetch(apiUrls.fileAsText(requested))
       .then((res) => {
-        if (cancelled) return;
         if (!res.ok) throw new Error(`Failed to load: ${res.status} ${res.statusText}`);
         return res.text();
       })
       .then((text) => {
-        if (!cancelled) setContent(text ?? '');
+        if (!cancelled) setResult({ name: requested, content: text, error: null });
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setResult({ name: requested, content: null, error: err instanceof Error ? err.message : String(err) });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [documentName, enabled]);
+  }, [requested]);
+
+  // A result only counts for the document it was fetched for
+  const current = result && result.name === requested ? result : null;
+  const content = current?.content ?? null;
+  const error = current?.error ?? null;
+  const loading = requested !== null && current === null;
 
   return { content, loading, error };
 }

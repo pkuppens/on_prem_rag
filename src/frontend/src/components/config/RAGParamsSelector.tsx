@@ -16,9 +16,8 @@ interface SetsResponse {
 }
 
 // Helper function to safely get nested values
-const getNestedValue = (obj: any, path: string[]): any => {
-  return path.reduce((acc, part) => (acc && acc[part] !== undefined ? acc[part] : null), obj);
-};
+const getNestedValue = (obj: unknown, path: string[]) =>
+  path.reduce<unknown>((acc, part) => (acc as Record<string, unknown> | null)?.[part] ?? null, obj) as string | number | null;
 
 export const RAGParamsSelector = ({ value, onChange }: Props) => {
   const [sets, setSets] = useState<Record<string, unknown>>({});
@@ -26,26 +25,24 @@ export const RAGParamsSelector = ({ value, onChange }: Props) => {
   const [error, setError] = useState<string | null>(null);
   const { isBackendRunning, isChecking } = useBackendStatus();
 
-  const fetchSets = async () => {
-    try {
-      setIsLoading(true);
-      const res = await axios.get<SetsResponse>(apiUrls.parameterSets());
-      setSets(res.data.sets);
+  const fetchSets = () =>
+    axios
+      .get<SetsResponse>(apiUrls.parameterSets())
+      .then((res) => {
+        setSets(res.data.sets);
 
-      // If no value is set yet, use the default from the backend
-      if (!value) {
-        onChange(res.data.default);
-      }
-      setError(null);
-    } catch (err) {
-      const originalError = 'Failed to load parameter sets';
-      const enhancedError = enhanceErrorMessage(originalError, isBackendRunning, isChecking);
-      setError(enhancedError);
-      console.error('Error loading parameter sets:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+        // If no value is set yet, use the default from the backend
+        if (!value) {
+          onChange(res.data.default);
+        }
+        setError(null);
+      })
+      .catch((err) => {
+        const originalError = 'Failed to load parameter sets';
+        setError(enhanceErrorMessage(originalError, isBackendRunning, isChecking));
+        console.error('Error loading parameter sets:', err);
+      })
+      .finally(() => setIsLoading(false));
 
   // Only fetch parameter sets on initial mount
   useEffect(() => {

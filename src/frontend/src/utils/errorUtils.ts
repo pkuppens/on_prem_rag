@@ -31,8 +31,9 @@ export const enhanceErrorMessage = (
 /**
  * Check if an error is likely a network/connectivity issue
  */
-export const isNetworkError = (error: any): boolean => {
-  if (!error) return false;
+export const isNetworkError = (cause: unknown): boolean => {
+  if (!cause) return false;
+  const error = cause as { message?: string; code?: string; name?: string };
 
   // Check for common network error patterns
   const errorMessage = error.message?.toLowerCase() || '';

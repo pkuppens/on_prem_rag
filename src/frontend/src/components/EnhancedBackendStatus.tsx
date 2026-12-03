@@ -23,7 +23,7 @@ const EnhancedBackendStatus: React.FC = () => {
       </Typography>
       <Grid container spacing={1}>
         {serviceStatuses.map((service) => (
-          <Grid item key={service.id}>
+          <Grid key={service.id}>
             <Chip
               icon={service.icon}
               label={`${service.displayName} - ${service.status}`}

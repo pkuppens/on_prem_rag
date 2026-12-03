@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Box, Button, TextField } from '@mui/material';
-import { useAuth } from './AuthContext';
+import { useAuth } from './useAuth';
 
 export const LoginForm = () => {
   const { login } = useAuth();

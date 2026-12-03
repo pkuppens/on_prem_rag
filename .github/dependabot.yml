@@ -1,23 +1,22 @@
 # Dependabot configuration for automated dependency updates
-# Docs: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
-# Note: While this project uses 'uv' for package management, Dependabot uses 'pip' ecosystem
-# because it monitors pyproject.toml and uv.lock files. Dependabot will create PRs that can be
-# synced with 'uv sync' or 'uv lock --upgrade-package <package>'.
+# Docs: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
 #
-# Schedule: weekly on Sunday 04:00 in Europe/Amsterdam (CET/CEST). Runs off-hours; PRs are ready the same
-# weekend or for Monday planning. open-pull-requests-limit caps concurrent PRs so newer dependency runs
-# tend to supersede older open bumps.
+# Schedule: first Saturday of the month, 03:00 Europe/Amsterdam. Minor and patch updates are grouped into
+# one PR per ecosystem; major updates get their own PR unless ignored below. PRs are reviewed and merged by
+# hand (see docs/technical/BRANCH_PROTECTION.md).
+#
+# `ignore` entries list `update-types`, so they block version updates only, not security updates.
+#
+# docker-compose is not configured: the third-party images in the compose files are tagged `latest`.
 
 version: 2
 updates:
-  # Python dependencies
-  - package-ecosystem: "pip"
+  # Python: the `uv` ecosystem updates uv.lock; `pip` only looked at the `>=` ranges in pyproject.toml.
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "sunday"
-      time: "04:00"
+      interval: "cron"
+      cronjob: "0 3 1-7 * 6"
       timezone: "Europe/Amsterdam"
     open-pull-requests-limit: 5
     assignees:
@@ -28,7 +27,6 @@ updates:
     commit-message:
       prefix: "deps"
       include: "scope"
-    # Group minor and patch updates together
     groups:
       python-dependencies:
         patterns:
@@ -36,14 +34,84 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # torch is pinned in [tool.uv] constraint-dependencies and resolved from a separate CUDA index on
+      # Windows; bump it by hand (see #212).
+      - dependency-name: "torch"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
 
-  # GitHub Actions dependencies
+  - package-ecosystem: "npm"
+    directory: "/src/frontend"
+    schedule:
+      interval: "cron"
+      cronjob: "0 3 1-7 * 6"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 5
+    assignees:
+      - "pkuppens"
+    labels:
+      - "dependencies"
+      - "javascript"
+    commit-message:
+      prefix: "deps(frontend)"
+      prefix-development: "deps-dev(frontend)"
+    groups:
+      frontend-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Major versions of the core toolchain need a planned migration.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Types follow the Node runtime in the frontend image.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # Dockerfiles used by docker-compose.yml and k8s/
+  - package-ecosystem: "docker"
+    directories:
+      - "/docker/backend"
+      - "/docker/frontend"
+    schedule:
+      interval: "cron"
+      cronjob: "0 3 1-7 * 6"
+      timezone: "Europe/Amsterdam"
+    open-pull-requests-limit: 3
+    assignees:
+      - "pkuppens"
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "deps(docker)"
+    ignore:
+      # Runtime upgrades are planned work.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "sunday"
-      time: "04:00"
+      interval: "cron"
+      cronjob: "0 3 1-7 * 6"
       timezone: "Europe/Amsterdam"
     open-pull-requests-limit: 3
     assignees:
@@ -54,7 +122,6 @@ updates:
     commit-message:
       prefix: "ci"
       include: "scope"
-    # Group all GitHub Actions updates into a single PR
     groups:
       github-actions-dependencies:
         patterns:

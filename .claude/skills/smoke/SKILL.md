@@ -47,7 +47,7 @@ service logs in `tmp/debug/smoke/*.log`, traces of failed steps in `tmp/debug/sm
 | 3 | React ask | Answer, `Sources (n)` list citing the sample, numbered citation chips, voice input button | "Every answer is grounded: the numbered chips point at the exact chunks used, with similarity scores." |
 | 4 | React document viewer | Clicking source 1 renders the full document text | "Click a citation to verify the claim in the original document." |
 | 5 | React chat link | Header **Chat** link points at the Chainlit app | "For conversational use there is a chat UI with voice and upload." |
-| 6 | Streamlit chat | Threshold and top-k sliders, answer with expandable source naming the sample | "A minimal chat for tuning retrieval: threshold and top-k change what the LLM sees." |
+| 6 | Streamlit RAG Inspector | Strategy selector, threshold and top-k sliders, answer with expandable source naming the sample | "A workbench to compare retrieval strategies: evidence, scores and timing per run." |
 | 7 | Chainlit chat | Login page renders; logging in as `gp` / `gp123` shows "Welcome, Dr. Demo GP!" | "The chat UI sits behind role-based login: clinicians and admins see different tools." |
 | 8 | API docs | `/docs` lists `/api/v1/qa` | "Everything the UIs do is a documented REST API, so it integrates with existing hospital systems." |
 

@@ -132,10 +132,11 @@ test.describe('React UI: upload, ask, cite', () => {
   });
 });
 
-test('06 streamlit chat: answer with expandable sources', async ({ page }) => {
+test('06 streamlit RAG inspector: strategy controls and expandable sources', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(STREAMLIT_URL);
-  await expect(page.getByRole('heading', { name: 'On-prem RAG chat' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'RAG Inspector' })).toBeVisible();
+  await expect(page.getByText('Strategy', { exact: true })).toBeVisible();
   await expect(page.getByRole('slider', { name: /Similarity threshold/ })).toBeVisible();
   await expect(page.getByRole('slider', { name: /Top k chunks/ })).toBeVisible();
 
@@ -144,6 +145,10 @@ test('06 streamlit chat: answer with expandable sources', async ({ page }) => {
   const source = page.getByTestId('stExpander').filter({ hasText: SAMPLE_STEM }).first();
   await expect(source).toBeVisible({ timeout: LLM_TIMEOUT });
   await source.getByText(SAMPLE_STEM).click();
+  await expect(source.getByTestId('stText')).toContainText(/metformin/i);
+  // Score table: a canvas grid that renders after the rest of the answer.
+  await expect(page.getByTestId('stDataFrame').first().locator('canvas').first()).toBeVisible();
+  await page.waitForTimeout(1000);
   await shot(page, '06-streamlit-answer');
   expect(errors, 'browser console errors').toEqual([]);
 });

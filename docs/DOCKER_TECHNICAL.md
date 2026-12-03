@@ -25,7 +25,7 @@ on_prem_rag/
 1. **Base Image Selection**:
 
    - Backend: `python:3.12-slim`
-   - Frontend: `node:18-alpine`
+   - Frontend: `node:24-alpine`
    - ChromaDB: Official image
 
 2. **Layer Caching Strategy**:

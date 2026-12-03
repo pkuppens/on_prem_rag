@@ -215,7 +215,7 @@ npm run build
 For Docker deployments, pass environment variables during build:
 
 ```dockerfile
-FROM node:18-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 COPY package*.json ./

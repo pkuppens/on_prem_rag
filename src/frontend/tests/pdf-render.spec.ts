@@ -33,7 +33,7 @@ test.describe('react-pdf rendering (guards react-pdf major upgrades)', () => {
       route.fulfill({ status: 200, contentType: 'application/pdf', body: minimalPdf() }),
     );
 
-    const workerResponse = page.waitForResponse((r) => r.url().endsWith('/pdf.worker.min.mjs'));
+    const workerResponse = page.waitForResponse((r) => /pdf\.worker\.min[^/]*\.mjs/.test(r.url()));
     await page.goto('/?test=pdf');
 
     expect((await workerResponse).status()).toBe(200);

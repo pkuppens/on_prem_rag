@@ -12,9 +12,7 @@ import 'react-pdf/dist/Page/AnnotationLayer.css';
  * - High security environment compliance
  */
 
-// Set worker source to use local files bundled with the application
-// Using local worker file to avoid CDN connectivity issues
-// The worker file is copied to the public directory during build
-pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+// Vite emits the worker of the installed pdfjs-dist as a local asset, so its version always matches react-pdf.
+pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
 export { pdfjs };

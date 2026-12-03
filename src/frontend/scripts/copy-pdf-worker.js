@@ -10,11 +10,12 @@
 import { copyFile, mkdir } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { resolvePdfWorkerSource } from './pdf-worker-path.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const sourcePath = join(__dirname, '..', 'node_modules', 'react-pdf', 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.min.mjs');
+const sourcePath = resolvePdfWorkerSource();
 const destPath = join(__dirname, '..', 'public', 'pdf.worker.min.mjs');
 
 async function copyPdfWorker() {

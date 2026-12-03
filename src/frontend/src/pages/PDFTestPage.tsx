@@ -284,6 +284,7 @@ export const PDFTestPage = () => {
           alignItems: 'center'
         }}>
           <Document
+            suspense={false}
             file={currentPdfUrl}
             onLoadSuccess={onDocumentLoadSuccess}
             onLoadError={onDocumentLoadError}

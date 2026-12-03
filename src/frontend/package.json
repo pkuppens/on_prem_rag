@@ -9,7 +9,8 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "copy-pdf-worker": "node scripts/copy-pdf-worker.js",
-    "build:with-worker": "npm run copy-pdf-worker && npm run build"
+    "build:with-worker": "npm run copy-pdf-worker && npm run build",
+    "test:unit": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.11.3",
@@ -20,7 +21,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-dropzone": "^20.2.1",
-    "react-pdf": "^9.2.1",
+    "react-pdf": "^11.1.0",
     "rxjs": "^7.8.1"
   },
   "devDependencies": {

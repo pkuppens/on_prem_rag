@@ -130,6 +130,7 @@ export const PDFViewer = ({ selectedResult }: Props) => {
         maxHeight: '80vh'
       }} onMouseUp={() => setSelection(window.getSelection()?.toString() || '')}>
         <PDFDocument
+          suspense={false}
           file={pdfUrl}
           onLoadSuccess={onDocumentLoadSuccess}
           onLoadError={onDocumentLoadError}

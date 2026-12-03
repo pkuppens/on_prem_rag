@@ -50,7 +50,7 @@ gh api repos/pkuppens/on_prem_rag -X PATCH -f allow_auto_merge=false
 - Dependabot opens PRs; it does **not** merge from `.github/dependabot.yml`. Merge policy is repository settings + branch rules.
 - **Do not** enable auto-merge on individual Dependabot PRs.
 - Optional: `assignees` / `reviewers` in `dependabot.yml` notify owners; see [.github/dependabot.yml](../../.github/dependabot.yml).
-- **Schedule:** version-update checks run **monthly**, on the **first Saturday at 03:00** (`timezone: Europe/Amsterdam` for CET/CEST). `open-pull-requests-limit` limits how many dependency PRs stay open at once so newer runs can replace stale bumps.
+- **Schedule:** version-update checks run **weekly** on **Sunday 04:00** (`timezone: Europe/Amsterdam` for CET/CEST), with a **7-day cooldown** (security updates are not delayed). `open-pull-requests-limit` limits how many dependency PRs stay open at once.
 
 ## Option A — GitHub UI (rulesets)
 

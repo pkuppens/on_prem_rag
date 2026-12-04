@@ -4,6 +4,7 @@ import re
 import tomllib
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,3 +60,30 @@ def test_no_workflow_spends_time_freeing_disk_space():
     workflows = (ROOT / ".github" / "workflows").glob("*.yml")
 
     assert [path.name for path in workflows if "free-disk-space" in path.read_text(encoding="utf-8")] == []
+
+
+def test_only_the_coverage_comment_and_summary_wait_for_other_jobs():
+    """Checks start at once; only jobs that read another job's output wait for it (#285)."""
+    waiting = {name for name, job in workflow()["jobs"].items() if "needs" in job}
+
+    assert waiting == {"coverage-comment", "ci-summary"}
+
+
+@pytest.mark.parametrize(("job", "group"), [("lint", "lint"), ("security", "audit")])
+def test_tool_jobs_install_only_their_tools(job, group):
+    """Linting and scanning do not install the ML dependency stack (#285)."""
+    commands = run_lines(job)
+
+    assert f"uv sync --only-group {group} --locked" in commands
+    assert "uv sync --dev" not in commands
+
+
+@pytest.mark.parametrize("job", ["test-unit", "test-performance", "test-integration"])
+def test_test_jobs_fetch_missing_models_themselves(job):
+    """No test job relies on another job having warmed the HuggingFace cache (#285)."""
+    assert "setup_embedding_models.py --ci" in run_lines(job)
+
+
+def test_unit_tests_use_every_core_of_the_runner():
+    """The worker count follows the runner instead of a fixed number (#285)."""
+    assert "pytest -n auto --dist loadfile" in run_lines("test-unit")

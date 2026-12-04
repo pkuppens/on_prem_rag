@@ -102,24 +102,6 @@ class TestGitHubActionsWorkflow:
         for version in python_version_matches:
             assert version == "3.12", f"All Python versions should be 3.12, found: {version}"
 
-    def test_workflow_has_setup_job(self) -> None:
-        """As a developer I want the workflow to have a setup job,
-        so I can ensure dependencies are installed before other jobs run.
-
-        Technical: workflow should have a 'setup' job that other jobs depend on.
-        Validation: Check for setup job definition and dependencies.
-        """
-        workflow_path = Path(__file__).parent.parent.parent / ".github" / "workflows" / "python-ci.yml"
-        workflow_content = workflow_path.read_text(encoding="utf-8")
-
-        # Check for setup job
-        assert "setup:" in workflow_content, "Workflow should have a setup job"
-
-        # Check that other jobs depend on setup
-        assert "needs: setup" in workflow_content, "Other jobs should depend on setup job"
-        assert "needs: [setup" in workflow_content, "Some jobs should depend on setup job"
-
-
 
 @pytest.mark.ci_setup
 class TestDependencyInstallation:

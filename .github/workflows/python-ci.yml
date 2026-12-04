@@ -23,46 +23,14 @@ concurrency:
 # For compatibility testing: ["3.11", "3.12", "3.13"]
 # Or when you are satisfied that e.g. linting is only on one version, you can accept the differences.
 
+# Jobs run side by side and install only what they use (#285). Job structure: docs/technical/CI_SETUP.md
 jobs:
-  # Setup job validates that dependencies install correctly and warms the UV cache.
-  # Python 3.12 is pinned to avoid pypika build failures with Python 3.14
-  # See tests/ci/test_github_actions_setup.py for validation tests
-  # See docs/technical/CI_SETUP.md for detailed documentation
-  setup:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.12"] # See workflow-level comment for version management
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 1
-      - name: Set up Python and uv with caching
-        uses: astral-sh/setup-uv@v7
-        with:
-          python-version: ${{ matrix.python-version }}
-          enable-cache: true
-          cache-python: true
-          cache-dependency-glob: |
-            uv.lock
-            pyproject.toml
-      - name: Install dependencies
-        run: uv sync --dev
-      - name: Log disk usage
-        if: always()
-        run: |
-          echo "=== Disk usage after setup ==="
-          df -h /
-          echo "=== Large directories ==="
-          du -sh ~/.cache/uv ~/.local/share/uv 2>/dev/null || true
-
-  # Linting job - runs independently
+  # Linting job - installs ruff only
   lint:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: ["3.12"] # See workflow-level comment for version management
-    needs: setup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -76,74 +44,21 @@ jobs:
           cache-dependency-glob: |
             uv.lock
             pyproject.toml
-      - name: Install dependencies
-        run: uv sync --dev
+      - name: Install ruff
+        run: uv sync --only-group lint --locked
       - name: Lint with ruff (verify only)
         run: |
-          uv run ruff check --no-fix .
-          uv run ruff format --check .
-
-  # Model download job - downloads lightweight CI models and warms the HF cache
-  model-download:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.12"] # See workflow-level comment for version management
-    needs: setup
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 1
-      - name: Set up Python and uv with caching
-        uses: astral-sh/setup-uv@v7
-        with:
-          python-version: ${{ matrix.python-version }}
-          enable-cache: true
-          cache-python: true
-          cache-dependency-glob: |
-            uv.lock
-            pyproject.toml
-      - name: Install dependencies
-        run: uv sync --dev
-      - name: Patch llama_index HuggingFaceInferenceAPI
-        run: uv run python scripts/patch_llama_huggingface.py
-      - name: Cache HuggingFace models
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/huggingface
-          key: ${{ runner.os }}-huggingface-ci-${{ hashFiles('pyproject.toml', 'uv.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-huggingface-ci-
-      - name: Pre-download embedding models (CI mode)
-        env:
-          PYTHONIOENCODING: utf-8
-          HF_HUB_DISABLE_PROGRESS_BARS: "1"
-          LANG: C.UTF-8
-          LC_ALL: C.UTF-8
-        run: |
-          export HF_HOME=$HOME/.cache/huggingface
-          export TRANSFORMERS_CACHE=$HOME/.cache/huggingface/hub
-          export SENTENCE_TRANSFORMERS_HOME=$HOME/.cache/huggingface/sentence_transformers
-          uv run python scripts/setup_embedding_models.py --ci
-      - name: Log disk usage
-        if: always()
-        run: |
-          echo "=== Disk usage after model download ==="
-          df -h /
-          echo "=== HuggingFace cache size ==="
-          du -sh ~/.cache/huggingface 2>/dev/null || echo "No HF cache"
-          echo "=== UV cache size ==="
-          du -sh ~/.cache/uv ~/.local/share/uv 2>/dev/null || true
+          uv run --no-sync ruff check --no-fix .
+          uv run --no-sync ruff format --check .
 
   # Unit test job - fast, always run
   # Timeout: 30min for now to ensure results; reduce once runs stabilize (see CI_SETUP.md)
-  # Depends on model-download so actions/cache has a warm HF key; "Ensure CI embedding models" fills gaps.
+  # "Ensure CI embedding models" fills the HuggingFace cache when the restore misses.
   test-unit:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: ["3.12"] # See workflow-level comment for version management
-    needs: [setup, model-download]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -159,7 +74,7 @@ jobs:
             uv.lock
             pyproject.toml
       - name: Install dependencies
-        run: uv sync --dev
+        run: uv sync --dev --locked
       - name: Patch llama_index HuggingFaceInferenceAPI
         run: uv run python scripts/patch_llama_huggingface.py
       - name: Cache HuggingFace models
@@ -199,11 +114,11 @@ jobs:
           export HF_HOME=$HOME/.cache/huggingface
           export TRANSFORMERS_CACHE=$HOME/.cache/huggingface/hub
           export SENTENCE_TRANSFORMERS_HOME=$HOME/.cache/huggingface/sentence_transformers
-          # -n 2: GitHub free runners are 2-core; overrides addopts "-n auto" from pyproject.toml
+          # Workers come from addopts (-n auto): one per core of the runner
           # --dist loadfile: keep tests from the same file on the same worker (preserves fixtures)
           # pytest-cov auto-combines coverage across workers
           # --cov-fail-under=70 is the gate (line+branch); the 80% target below is warning-only. See docs/testing/TEST_STRATEGY.md
-          TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 uv run pytest -n 2 --dist loadfile -m "not internet and not slow and not ollama and not docker and not guardrails_ci_skip and not ci_skip" --junitxml=test-results-unit.xml --cov --cov-report=xml --cov-report=json:coverage.json --cov-report=html --cov-report=term-missing --cov-fail-under=70
+          TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 uv run pytest -n auto --dist loadfile -m "not internet and not slow and not ollama and not docker and not guardrails_ci_skip and not ci_skip" --junitxml=test-results-unit.xml --cov --cov-report=xml --cov-report=json:coverage.json --cov-report=html --cov-report=term-missing --cov-fail-under=70
       - name: Check per-package coverage floors
         # Ratchet per area (coverage_floors.toml) so weak packages cannot hide behind the total
         run: uv run python .claude/skills/test-coverage/coverage_tool.py --json coverage.json floors
@@ -241,7 +156,6 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.12"] # See workflow-level comment for version management
-    needs: [setup, model-download]
     if: github.event_name == 'pull_request' || contains(github.ref, 'main')
     timeout-minutes: 10
     steps:
@@ -258,7 +172,7 @@ jobs:
             uv.lock
             pyproject.toml
       - name: Install dependencies
-        run: uv sync --dev
+        run: uv sync --dev --locked
       - name: Patch llama_index HuggingFaceInferenceAPI
         run: uv run python scripts/patch_llama_huggingface.py
       - name: Cache HuggingFace models
@@ -307,7 +221,6 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.12"] # See workflow-level comment for version management
-    needs: [setup, model-download]
     if: github.event_name == 'pull_request' || contains(github.ref, 'main')
     timeout-minutes: 30
     steps:
@@ -324,7 +237,7 @@ jobs:
             uv.lock
             pyproject.toml
       - name: Install dependencies
-        run: uv sync --dev
+        run: uv sync --dev --locked
       - name: Patch llama_index HuggingFaceInferenceAPI
         run: uv run python scripts/patch_llama_huggingface.py
       - name: Cache HuggingFace models
@@ -342,6 +255,19 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pytest-${{ hashFiles('**/test_*.py') }}-
             ${{ runner.os }}-pytest-
+      # actions/cache restore can miss.
+      # This step is idempotent and uses network only when models are missing (not TRANSFORMERS_OFFLINE).
+      - name: Ensure CI embedding models (if missing)
+        env:
+          PYTHONIOENCODING: utf-8
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
+        run: |
+          export HF_HOME=$HOME/.cache/huggingface
+          export TRANSFORMERS_CACHE=$HOME/.cache/huggingface/hub
+          export SENTENCE_TRANSFORMERS_HOME=$HOME/.cache/huggingface/sentence_transformers
+          uv run python scripts/setup_embedding_models.py --ci
       - name: Run integration tests
         run: |
           export HF_HOME=$HOME/.cache/huggingface
@@ -362,7 +288,6 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.12"] # See workflow-level comment for version management
-    needs: setup
     steps:
       - uses: actions/checkout@v7
         with:
@@ -376,18 +301,19 @@ jobs:
           cache-dependency-glob: |
             uv.lock
             pyproject.toml
-      - name: Install dependencies
-        run: uv sync --dev
+      - name: Install scanners
+        run: uv sync --only-group audit --locked
       - name: Run security scan with bandit
         run: |
           # Run bandit security linter (non-blocking)
-          uv run bandit -r src/ -f json -o bandit-report.json || true
-          uv run bandit -r src/ -f txt || true
+          uv run --no-sync bandit -r src/ -f json -o bandit-report.json || true
+          uv run --no-sync bandit -r src/ -f txt || true
       - name: Run dependency vulnerability check with safety
         run: |
           # Run safety check for known vulnerabilities (non-blocking)
-          uv run safety check --json --output safety-report.json || true
-          uv run safety check || true
+          uv export --locked --all-groups --all-extras --no-hashes --no-emit-project -o audit-requirements.txt
+          uv run --no-sync safety check -r audit-requirements.txt --json --output safety-report.json || true
+          uv run --no-sync safety check -r audit-requirements.txt || true
       - name: Upload security reports
         uses: actions/upload-artifact@v7
         with:

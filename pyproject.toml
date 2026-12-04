@@ -231,7 +231,7 @@ python_files = ["test_*.py"]
 addopts = "-v --durations=20 -n auto --dist loadfile -m 'not slow and not internet and not ollama and not docker and not cloud_llm'"
 # -n auto: use all available cores locally (capped at 8 by conftest.py pytest_configure)
 # --dist loadfile: keep tests from the same file on the same worker (preserves class/module fixtures)
-# CI overrides -n auto with explicit -n 2 (GitHub runners are 2-core)
+# CI uses the same -n auto (4 cores on a public GitHub runner)
 # Silence deprecation warnings from third-party packages (nemoguardrails, pydantic, langchain, etc.)
 filterwarnings = [
     "ignore::DeprecationWarning",
@@ -297,8 +297,17 @@ exclude_lines = [
 show_missing = true # Show line numbers of missing coverage
 
 [dependency-groups]
-dev = [
+# lint and audit are separate so that their CI jobs install nothing else (#285)
+lint = [
+    "ruff>=0.11.12",
+]
+audit = [
     "bandit>=1.9.4",
+    "safety>=3.2.11",
+]
+dev = [
+    { include-group = "lint" },
+    { include-group = "audit" },
     "dbt-core>=1.10.23",
     "dbt-duckdb>=1.11.1",
     "jupyter>=1.1.1",
@@ -308,7 +317,6 @@ dev = [
     "pytest-asyncio>=0.23.8",
     "pytest-cov>=6.1.1",
     "pytest-xdist>=3.8.0",
-    "safety>=3.2.11",
     "seaborn>=0.13.2",
     "streamlit>=1.61.1",
 ]

@@ -40,7 +40,7 @@ test-slow:
 
 # Run tests with coverage report
 test-cov:
-    uv run pytest --cov=src/backend --cov-report=term
+    uv run pytest --cov --cov-report=term
 
 # Run backend API
 run:

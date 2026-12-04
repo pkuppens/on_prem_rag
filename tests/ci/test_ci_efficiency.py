@@ -86,7 +86,7 @@ def test_test_jobs_fetch_missing_models_themselves(job):
 
 def test_unit_tests_use_every_core_of_the_runner():
     """The worker count follows the runner instead of a fixed number (#285)."""
-    assert "pytest -n auto --dist loadfile" in run_lines("test-unit")
+    assert "pytest -n logical --dist loadfile" in run_lines("test-unit")
 
 
 def test_security_job_writes_the_dependency_report_it_uploads():

@@ -109,7 +109,7 @@ Then open `tmp/coverage-reports/htmlcov/index.html` for the per-file report.
 
 | Environment | Workers | Notes |
 |-------------|---------|------|
-| **CI (GitHub Actions)** | `-n auto` | 4-core public runners; use `--dist loadfile` |
+| **CI (GitHub Actions)** | `-n logical` | 4 logical cores on public runners; use `--dist loadfile` |
 | **Local** | `-n 4` or `min(4, cpu_count-2)` | Cap to avoid overload; document in AGENTS.md |
 
 ## References

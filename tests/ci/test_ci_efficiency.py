@@ -40,3 +40,10 @@ def test_pre_commit_ruff_version_matches_the_lockfile():
     revision = next(repo["rev"] for repo in config["repos"] if repo["repo"].endswith("ruff-pre-commit"))
 
     assert revision == f"v{locked_version('ruff')}"
+
+
+def test_lockfile_installs_no_cuda_libraries_on_linux():
+    """Linux runners have no GPU, so the lockfile holds no NVIDIA packages (#283)."""
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+
+    assert [entry["name"] for entry in lock["package"] if entry["name"].startswith("nvidia-")] == []

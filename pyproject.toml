@@ -256,18 +256,29 @@ asyncio_mode = "auto"
 
 [tool.uv]
 python-preference = "only-managed" # Use uv-managed Python installations
-# Keep Windows (cu126 index) and Linux (PyPI) on the same torch release, so the platform fork only changes the build.
+# Keep every platform on the same torch release, so the platform fork only changes the build.
 constraint-dependencies = ["torch==2.10.0"]
 
-# PyPI's Windows torch wheels are CPU-only; the dev PC (Windows, RTX 4090) needs CUDA torch so
-# `uv sync` (also run by the pre-push hook) keeps GPU STT/embeddings working. Its bundled
-# cuBLAS/cuDNN DLLs also serve faster-whisper (ctranslate2). Linux (CI) keeps PyPI torch. See #212.
+# Torch build per platform (same release everywhere):
+# - Windows: CUDA, because PyPI's Windows wheels are CPU-only and the dev PC (RTX 4090) needs GPU STT/embeddings.
+#   Its bundled cuBLAS/cuDNN DLLs also serve faster-whisper (ctranslate2). See #212.
+# - Linux: CPU. CI runners and the shipped containers have no GPU, and PyPI's Linux wheels pull gigabytes of
+#   CUDA libraries (#283). A Linux GPU host can switch this entry to a CUDA index.
+# - macOS: PyPI.
 [tool.uv.sources]
-torch = [{ index = "pytorch-cu126", marker = "sys_platform == 'win32'" }]
+torch = [
+    { index = "pytorch-cu126", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+]
 
 [[tool.uv.index]]
 name = "pytorch-cu126"
 url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [tool.coverage.run]

@@ -47,3 +47,8 @@ def test_lockfile_installs_no_cuda_libraries_on_linux():
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
 
     assert [entry["name"] for entry in lock["package"] if entry["name"].startswith("nvidia-")] == []
+
+
+def test_ci_jobs_run_on_the_runner_without_a_container():
+    """No job pulls an image and then installs the whole environment into it anyway (#286)."""
+    assert [name for name, job in workflow()["jobs"].items() if "container" in job] == []

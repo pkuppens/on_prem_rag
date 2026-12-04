@@ -13,17 +13,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Shared CI images (built in pkuppens/pkuppens). Optional repo variables:
-# - CI_BASE_IMAGE — unit/performance container jobs (default ci-base-3.12; HF models filled by setup_embedding_models.py --ci after cache)
-# - CI_INTEGRATION_IMAGE — test-integration only; e.g. set to ci-hf-base if that image matches your HF layout (falls back to CI_BASE_IMAGE chain)
-env:
-  # Use || only (not != '' &&) — GitHub's workflow parser can reject complex conditionals in workflow env.
-  CI_BASE_IMAGE: "${{ vars.CI_BASE_IMAGE || 'ghcr.io/pkuppens/pkuppens/ci-base-3.12:latest' }}"
-  CI_INTEGRATION_IMAGE: "${{ vars.CI_INTEGRATION_IMAGE || vars.CI_BASE_IMAGE || 'ghcr.io/pkuppens/pkuppens/ci-base-3.12:latest' }}"
-
-# Optional: repository secret GHCR_READ_TOKEN — PAT with read:packages when the image is private and
-# GITHUB_TOKEN cannot pull (e.g. cross-repo package). See verify-ci-base-image job logs + job summary on failure.
-
 # HuggingFace cache lives under ~/.cache/huggingface on the runner.
 # Each step that uses models sets these env vars explicitly to ensure consistency.
 # Do NOT set HF_HOME at the workflow level - it previously pointed at github.workspace
@@ -35,89 +24,6 @@ env:
 # Or when you are satisfied that e.g. linting is only on one version, you can accept the differences.
 
 jobs:
-  # Proves we can pull the CI base image before any job uses container: (avoids opaque runner failures).
-  # This job only checks ghcr.io pull + login — it does not validate Python/uv inside the image (container jobs do that).
-  verify-ci-base-image:
-    # env context is not allowed in job.name (GitHub workflow validation); use vars + default like workflow env.
-    name: Verify GHCR CI base (${{ vars.CI_BASE_IMAGE || 'ghcr.io/pkuppens/pkuppens/ci-base-3.12:latest' }})
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - name: Echo CI image env (visibility in logs)
-        run: |
-          set -euo pipefail
-          echo "CI_BASE_IMAGE=${{ env.CI_BASE_IMAGE }}"
-          echo "CI_INTEGRATION_IMAGE=${{ env.CI_INTEGRATION_IMAGE }}"
-      - name: Log in to ghcr.io and pull CI base image
-        env:
-          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -n "${GHCR_READ_TOKEN}" ]; then
-            echo "::notice::Using repository secret GHCR_READ_TOKEN for ghcr.io login."
-            TOKEN="${GHCR_READ_TOKEN}"
-          else
-            echo "::notice::GHCR_READ_TOKEN not set; using GITHUB_TOKEN for ghcr.io (public image, or package access granted to this repo)."
-            TOKEN="${GITHUB_TOKEN}"
-          fi
-          if ! printf '%s' "${TOKEN}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin; then
-            {
-              echo "## ghcr.io login failed"
-              echo ""
-              echo "Could not authenticate to GitHub Container Registry."
-              echo ""
-              echo "### Fix"
-              echo "- Add a repository secret **GHCR_READ_TOKEN**: classic PAT with \`read:packages\`, or fine-grained token with **Packages: read** for the owning org/user."
-              echo "- Ensure the token user can read \`${{ env.CI_BASE_IMAGE }}\`."
-            } >> "${GITHUB_STEP_SUMMARY}"
-            echo "::error::ghcr.io login failed. See job summary for hints."
-            exit 1
-          fi
-          if ! docker pull "${{ env.CI_BASE_IMAGE }}"; then
-            {
-              echo "## CI base image pull failed"
-              echo ""
-              echo "**Image:** \`${{ env.CI_BASE_IMAGE }}\`"
-              echo ""
-              echo "### Likely causes"
-              echo "1. **Unauthorized (401/403)** — the registry token cannot read this package (common for **private** images when using only \`GITHUB_TOKEN\` from another repository)."
-              echo "2. **Not found (404)** — wrong image name or tag."
-              echo "3. **Network** — transient failure (retry the workflow)."
-              echo ""
-              echo "### Fix"
-              echo "- **Private package, consume from this repo:** add secret **GHCR_READ_TOKEN** (PAT with \`read:packages\`) **or** in the package **Settings → Manage actions access**, grant **${{ github.repository }}** access."
-              echo "- **Confirm the tag** exists: [ci-hf-base-3.12](https://github.com/pkuppens/pkuppens/pkgs/container/pkuppens%2Fci-hf-base-3.12) or [ci-base-3.12](https://github.com/pkuppens/pkuppens/pkgs/container/pkuppens%2Fci-base-3.12) depending on **CI_BASE_IMAGE**."
-              echo "- Optional: set repository **Actions variable** \`CI_BASE_IMAGE\` to pin another tag (must match workflow \`env\` / job matrix)."
-              echo ""
-              echo "Docs: [Permissions for GitHub Packages](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages)"
-            } >> "${GITHUB_STEP_SUMMARY}"
-            echo "::error::Failed to pull CI_BASE_IMAGE. Open the job summary above for fix hints."
-            exit 1
-          fi
-          echo "Pulled OK: ${{ env.CI_BASE_IMAGE }}"
-          INT_IMG="${{ env.CI_INTEGRATION_IMAGE }}"
-          BASE_IMG="${{ env.CI_BASE_IMAGE }}"
-          if [ "${INT_IMG}" != "${BASE_IMG}" ]; then
-            echo "::notice::CI_INTEGRATION_IMAGE differs from CI_BASE_IMAGE; pulling integration image."
-            if ! docker pull "${INT_IMG}"; then
-              {
-                echo "## Integration CI image pull failed"
-                echo ""
-                echo "**Image:** \`${INT_IMG}\`"
-                echo ""
-                echo "### Fix"
-                echo "- Confirm the tag exists and matches **CI_INTEGRATION_IMAGE** (repository Actions variable)."
-                echo "- Same auth rules as CI_BASE_IMAGE (GHCR_READ_TOKEN / package access)."
-              } >> "${GITHUB_STEP_SUMMARY}"
-              echo "::error::Failed to pull CI_INTEGRATION_IMAGE. See job summary."
-              exit 1
-            fi
-            echo "Pulled OK: ${INT_IMG}"
-          fi
-
   # Setup job validates that dependencies install correctly and warms the UV cache.
   # Python 3.12 is pinned to avoid pypika build failures with Python 3.14
   # See tests/ci/test_github_actions_setup.py for validation tests
@@ -263,40 +169,18 @@ jobs:
 
   # Unit test job - fast, always run
   # Timeout: 30min for now to ensure results; reduce once runs stabilize (see CI_SETUP.md)
-  # Depends on model-download so actions/cache has a warm HF key before container restore; "Ensure CI embedding models" fills gaps.
+  # Depends on model-download so actions/cache has a warm HF key; "Ensure CI embedding models" fills gaps.
   test-unit:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    container:
-      # image must not use workflow env (GitHub Actions schema); keep in sync with workflow env CI_BASE_IMAGE
-      image: "${{ vars.CI_BASE_IMAGE || 'ghcr.io/pkuppens/pkuppens/ci-base-3.12:latest' }}"
-      credentials:
-        username: ${{ github.actor }}
-        password: "${{ secrets.GHCR_READ_TOKEN || secrets.GITHUB_TOKEN }}"
     strategy:
       matrix:
         python-version: ["3.12"] # See workflow-level comment for version management
-    needs: [setup, model-download, verify-ci-base-image]
+    needs: [setup, model-download]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      # No free-disk-space here: job runs inside the CI base container (not the full GitHub runner image).
-      # Slim images may lack g++; annoy (chromadb stack) builds from source during uv sync.
-      - name: Install C++ toolchain for native extension builds
-        run: |
-          set -euo pipefail
-          if command -v apt-get >/dev/null 2>&1; then
-            apt-get update
-            apt-get install -y --no-install-recommends build-essential
-          elif command -v apk >/dev/null 2>&1; then
-            apk add --no-cache g++ make musl-dev
-          else
-            echo "::warning::No apt-get or apk in container; uv sync may fail if wheels are missing for a dependency."
-          fi
       - name: Set up Python and uv with caching
         uses: astral-sh/setup-uv@v7
         with:
@@ -325,7 +209,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pytest-${{ hashFiles('**/test_*.py') }}-
             ${{ runner.os }}-pytest-
-      # actions/cache restore can miss in container; image-baked HF may use a different layout than $HOME/.cache.
+      # actions/cache restore can miss.
       # This step is idempotent and uses network only when models are missing (not TRANSFORMERS_OFFLINE).
       - name: Ensure CI embedding models (if missing)
         env:
@@ -386,35 +270,16 @@ jobs:
   # Performance test job - conditional execution
   test-performance:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    container:
-      image: "${{ vars.CI_BASE_IMAGE || 'ghcr.io/pkuppens/pkuppens/ci-base-3.12:latest' }}"
-      credentials:
-        username: ${{ github.actor }}
-        password: "${{ secrets.GHCR_READ_TOKEN || secrets.GITHUB_TOKEN }}"
     strategy:
       matrix:
         python-version: ["3.12"] # See workflow-level comment for version management
-    needs: [setup, model-download, verify-ci-base-image]
+    needs: [setup, model-download]
     if: github.event_name == 'pull_request' || contains(github.ref, 'main')
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - name: Install C++ toolchain for native extension builds
-        run: |
-          set -euo pipefail
-          if command -v apt-get >/dev/null 2>&1; then
-            apt-get update
-            apt-get install -y --no-install-recommends build-essential
-          elif command -v apk >/dev/null 2>&1; then
-            apk add --no-cache g++ make musl-dev
-          else
-            echo "::warning::No apt-get or apk in container; uv sync may fail if wheels are missing for a dependency."
-          fi
       - name: Set up Python and uv with caching
         uses: astral-sh/setup-uv@v7
         with:
@@ -471,36 +336,16 @@ jobs:
   # Integration test job - conditional execution
   test-integration:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: read
-    container:
-      # Must match workflow env CI_INTEGRATION_IMAGE (GHA cannot use workflow env in container.image reliably)
-      image: "${{ vars.CI_INTEGRATION_IMAGE || vars.CI_BASE_IMAGE || 'ghcr.io/pkuppens/pkuppens/ci-base-3.12:latest' }}"
-      credentials:
-        username: ${{ github.actor }}
-        password: "${{ secrets.GHCR_READ_TOKEN || secrets.GITHUB_TOKEN }}"
     strategy:
       matrix:
         python-version: ["3.12"] # See workflow-level comment for version management
-    needs: [setup, model-download, verify-ci-base-image]
+    needs: [setup, model-download]
     if: github.event_name == 'pull_request' || contains(github.ref, 'main')
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - name: Install C++ toolchain for native extension builds
-        run: |
-          set -euo pipefail
-          if command -v apt-get >/dev/null 2>&1; then
-            apt-get update
-            apt-get install -y --no-install-recommends build-essential
-          elif command -v apk >/dev/null 2>&1; then
-            apk add --no-cache g++ make musl-dev
-          else
-            echo "::warning::No apt-get or apk in container; uv sync may fail if wheels are missing for a dependency."
-          fi
       - name: Set up Python and uv with caching
         uses: astral-sh/setup-uv@v7
         with:
@@ -692,7 +537,6 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       [
-        verify-ci-base-image,
         lint,
         test-unit,
         test-performance,
@@ -710,7 +554,6 @@ jobs:
           echo "## Job Status" >> $GITHUB_STEP_SUMMARY
           echo "| Job | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|-----|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Verify CI base (GHCR) | ${{ needs.verify-ci-base-image.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Lint | ${{ needs.lint.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Unit Tests | ${{ needs.test-unit.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Performance Tests | ${{ needs.test-performance.result == 'success' && 'Passed' || needs.test-performance.result == 'skipped' && 'Skipped' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY

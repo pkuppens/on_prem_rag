@@ -32,21 +32,27 @@ if ! command -v uv >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "[PRE-PUSH] Syncing dependencies (uv sync --group dev)..."
-if ! uv sync --group dev; then
-    echo "[PRE-PUSH] Dependency installation failed."
+# The hook only verifies: it cannot add anything to the commits being pushed, so it must not
+# modify or stage files (#280). --locked stops uv from rewriting uv.lock.
+echo "[PRE-PUSH] Syncing dependencies (uv sync --group dev --locked)..."
+if ! uv sync --group dev --locked; then
+    echo "[PRE-PUSH] Dependency installation failed. If uv.lock is outdated, run 'uv lock' and commit it."
     exit 1
 fi
 
-echo "[PRE-PUSH] Running ruff check --fix..."
-uv run ruff check --fix .
+echo "[PRE-PUSH] Running ruff check..."
+if ! uv run ruff check --no-fix .; then
+    echo "[PRE-PUSH] Lint failed. Push blocked."
+    echo "[PRE-PUSH] Run 'uv run ruff check --fix .', fix what remains, commit and push again."
+    exit 1
+fi
 
-echo "[PRE-PUSH] Running ruff format..."
-uv run ruff format .
-
-# Auto-stage any files ruff fixed/formatted, matching the behavior
-# setup_git_hooks.py already advertises in its printed instructions.
-git add -u
+echo "[PRE-PUSH] Running ruff format --check..."
+if ! uv run ruff format --check .; then
+    echo "[PRE-PUSH] Unformatted files. Push blocked."
+    echo "[PRE-PUSH] Run 'uv run ruff format .', commit and push again."
+    exit 1
+fi
 
 # Tiered tests (#212): fast tier always; slow/ollama/e2e tiers when this machine has
 # an NVIDIA GPU / Ollama. PRE_PUSH_FAST=1 runs the fast tier only; PRE_PUSH_DRY_RUN=1

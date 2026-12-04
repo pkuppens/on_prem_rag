@@ -52,3 +52,10 @@ def test_lockfile_installs_no_cuda_libraries_on_linux():
 def test_ci_jobs_run_on_the_runner_without_a_container():
     """No job pulls an image and then installs the whole environment into it anyway (#286)."""
     assert [name for name, job in workflow()["jobs"].items() if "container" in job] == []
+
+
+def test_no_workflow_spends_time_freeing_disk_space():
+    """Public runners have far more free disk than the jobs need (#284)."""
+    workflows = (ROOT / ".github" / "workflows").glob("*.yml")
+
+    assert [path.name for path in workflows if "free-disk-space" in path.read_text(encoding="utf-8")] == []

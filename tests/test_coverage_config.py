@@ -1,9 +1,11 @@
 """Guards on the coverage measurement itself: exclusion rules must not hide real code."""
 
+import tomllib
 from pathlib import Path
 
 import coverage
 import pytest
+import yaml
 
 PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 
@@ -39,3 +41,22 @@ def test_coverage_exclusions_empty_pass_statement_is_excluded(statement, tmp_pat
     source = f"try:\n    value = 1\nexcept ValueError:\n    {statement}\n"
 
     assert 4 in excluded_lines(source, tmp_path)
+
+
+@pytest.mark.parametrize("source", ["src/backend", "streamlit_app"])
+def test_coverage_measures_every_tested_application(source):
+    """The backend and the Streamlit app both count, each guarded by a floor (#291)."""
+    config = coverage.Coverage(config_file=str(PYPROJECT), data_file=None).config
+    floors = tomllib.loads((PYPROJECT.parent / "coverage_floors.toml").read_text(encoding="utf-8"))["packages"]
+
+    assert source in config.source
+    assert source == "src/backend" or source in floors
+
+
+def test_ci_unit_tests_measure_the_configured_sources():
+    """CI passes a bare --cov, so it cannot narrow the sources in pyproject.toml (#291)."""
+    workflow = yaml.safe_load((PYPROJECT.parent / ".github" / "workflows" / "python-ci.yml").read_text(encoding="utf-8"))
+    commands = "\n".join(step.get("run", "") for step in workflow["jobs"]["test-unit"]["steps"])
+
+    assert " --cov " in commands
+    assert "--cov=" not in commands

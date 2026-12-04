@@ -111,11 +111,11 @@ jobs:
           export HF_HOME=$HOME/.cache/huggingface
           export TRANSFORMERS_CACHE=$HOME/.cache/huggingface/hub
           export SENTENCE_TRANSFORMERS_HOME=$HOME/.cache/huggingface/sentence_transformers
-          # Workers come from addopts (-n auto): one per core of the runner
+          # -n logical: one worker per logical core (4 on a public runner); -n auto would count the 2 physical cores
           # --dist loadfile: keep tests from the same file on the same worker (preserves fixtures)
           # pytest-cov auto-combines coverage across workers
           # --cov-fail-under=70 is the gate (line+branch); the 80% target below is warning-only. See docs/testing/TEST_STRATEGY.md
-          TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 uv run pytest -n auto --dist loadfile -m "not internet and not slow and not ollama and not docker and not guardrails_ci_skip and not ci_skip" --junitxml=test-results-unit.xml --cov --cov-report=xml --cov-report=json:coverage.json --cov-report=html --cov-report=term-missing --cov-fail-under=70
+          TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 uv run pytest -n logical --dist loadfile -m "not internet and not slow and not ollama and not docker and not guardrails_ci_skip and not ci_skip" --junitxml=test-results-unit.xml --cov --cov-report=xml --cov-report=json:coverage.json --cov-report=html --cov-report=term-missing --cov-fail-under=70
       - name: Check per-package coverage floors
         # Ratchet per area (coverage_floors.toml) so weak packages cannot hide behind the total
         run: uv run python .claude/skills/test-coverage/coverage_tool.py --json coverage.json floors

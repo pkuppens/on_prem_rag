@@ -21,7 +21,9 @@ fi
 exit 0
 """
 
-pytestmark = pytest.mark.skipif(not (shutil.which("sh") and shutil.which("ruff")), reason="needs sh and ruff on PATH")
+# The CI unit-test container has no git; these run in the pre-push tier on developer machines, where the hook is used.
+REQUIRED_TOOLS = ("git", "sh", "ruff")
+pytestmark = pytest.mark.skipif(not all(map(shutil.which, REQUIRED_TOOLS)), reason="needs git, sh and ruff on PATH")
 
 
 def _environment(fake_bin: Path) -> dict[str, str]:

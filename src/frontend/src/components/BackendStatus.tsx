@@ -1,38 +1,12 @@
-import { useState, useEffect } from 'react';
 import { Chip, Tooltip } from '@mui/material';
 import WifiIcon from '@mui/icons-material/Wifi';
 import WifiOffIcon from '@mui/icons-material/WifiOff';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
-import { apiUrls } from '../config/api';
+import { useBackendStatus } from '../hooks/useBackendStatus';
 
-// BackendStatus component is responsible for checking and displaying backend health
+// BackendStatus component displays backend health
 export const BackendStatus = () => {
-  // State for backend status and checking indicator
-  const [isBackendRunning, setIsBackendRunning] = useState<boolean | null>(null);
-  const [isChecking, setIsChecking] = useState(true);
-
-  // Function to check backend health
-  const checkBackendStatus = async () => {
-    try {
-      setIsChecking(true);
-      // Try to reach the health endpoint (static string)
-      const response = await fetch(apiUrls.health(), {
-        method: 'GET',
-        signal: AbortSignal.timeout(3000), // 3 second timeout
-      });
-      setIsBackendRunning(response.ok);
-    } catch (error) {
-      setIsBackendRunning(false);
-    } finally {
-      setIsChecking(false);
-    }
-  };
-
-  // Only check backend health once on mount
-  useEffect(() => {
-    checkBackendStatus();
-    // No interval, only a single check
-  }, []);
+  const { isBackendRunning, isChecking } = useBackendStatus();
 
   // Render the status chip based on backend state
   if (isChecking) {

@@ -133,6 +133,9 @@ dev = [
 ]
 
 [tool.ruff]
+# Markdown code samples are documentation, not source: ruff must not reformat them (#280).
+extend-exclude = ["*.md"]
+
 # Enable commonly used rule sets:
 # Same as Black.
 line-length = 132
@@ -278,7 +281,7 @@ exclude_lines = [
     "def __repr__",               # Standard special methods
     "raise NotImplementedError",
     "if __name__ == .__main__.:",
-    "pass",                       # Empty implementations
+    '^\s*pass\s*(#.*)?$',         # Empty implementations: a bare `pass` only, not "password" or "bypass"
 ]
 show_missing = true # Show line numbers of missing coverage
 

@@ -13,30 +13,30 @@ export interface ServiceStatus {
   icon: React.ReactElement;
 }
 
-export const useServiceStatus = () => {
-  const [serviceStatuses, setServiceStatuses] = useState<ServiceStatus[]>([]);
+// Helper function to convert icon string to React element
+const getIconElement = (iconName: string): React.ReactElement => {
+  const IconComponent = iconMapping[iconName as keyof typeof iconMapping];
+  if (IconComponent) {
+    return <IconComponent />;
+  }
+  return <div />;
+};
 
-  // Helper function to convert icon string to React element
-  const getIconElement = (iconName: string): React.ReactElement => {
-    const IconComponent = iconMapping[iconName as keyof typeof iconMapping];
-    if (IconComponent) {
-      return <IconComponent />;
-    }
-    return <div />;
-  };
+const initialStatuses = (): ServiceStatus[] =>
+  serviceConfigs
+    .filter(s => s.enabled)
+    .map(config => ({
+      id: config.id,
+      name: config.name,
+      displayName: config.displayName,
+      status: 'checking' as const,
+      icon: getIconElement(config.icon), // Convert string to React element
+    }));
+
+export const useServiceStatus = () => {
+  const [serviceStatuses, setServiceStatuses] = useState<ServiceStatus[]>(initialStatuses);
 
   useEffect(() => {
-    const initialStatuses: ServiceStatus[] = serviceConfigs
-      .filter(s => s.enabled)
-      .map(config => ({
-        id: config.id,
-        name: config.name,
-        displayName: config.displayName,
-        status: 'checking' as const,
-        icon: getIconElement(config.icon), // Convert string to React element
-      }));
-    setServiceStatuses(initialStatuses);
-
     const checkStatus = async (service: ServiceConfig): Promise<'online' | 'offline'> => {
       try {
         // Build the full backend URL for the health check

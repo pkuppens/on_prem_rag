@@ -1,6 +1,6 @@
 # Frontend (Vite) development server.
 # Build context is repo root; COPY paths use src/frontend.
-FROM node:18-alpine
+FROM node:25-alpine
 
 WORKDIR /app/frontend
 

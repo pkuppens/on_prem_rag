@@ -85,7 +85,7 @@ export const VoiceInputButton = ({ onTranscription, onError, disabled }: Props) 
       recorder.start();
       mediaRecorderRef.current = recorder;
       setIsRecording(true);
-    } catch (err) {
+    } catch {
       onError?.('Microphone access denied or not available.');
     }
   }, [onTranscription, onError]);

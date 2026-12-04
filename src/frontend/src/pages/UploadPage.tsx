@@ -17,10 +17,10 @@ interface UploadProgress {
 
 export const UploadPage = () => {
   const [uploadProgress, setUploadProgress] = useState<UploadProgress>({});
-  const [paramSet, setParamSet] = useState<string>('default');
+  const paramSet = 'default';
 
   // WebSocket setup for upload progress using the custom hook
-  const { isConnected: wsConnected } = useWebSocket({
+  useWebSocket({
     url: apiUrls.uploadProgressWebSocket(),
     onMessage: (data) => {
       Logger.debug(
@@ -30,10 +30,12 @@ export const UploadPage = () => {
         27,
         data
       );
+      const fileId = data.file_id;
+      if (!fileId) return;
       setUploadProgress(prev => ({
         ...prev,
-        [data.file_id]: {
-          progress: data.progress,
+        [fileId]: {
+          progress: data.progress ?? 0,
           error: data.error,
           isComplete: data.isComplete
         }

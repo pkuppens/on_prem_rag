@@ -31,14 +31,13 @@ interface AskResponse {
 }
 
 interface Props {
-  paramSet: string;
   sources: EmbeddingResult[];
   selectedSourceIndex: number;
   onResultsChange: (results: EmbeddingResult[]) => void;
   onSourceSelect: (index: number, result: EmbeddingResult) => void;
 }
 
-export const QuerySection = ({ paramSet, sources, selectedSourceIndex, onResultsChange, onSourceSelect }: Props) => {
+export const QuerySection = ({ sources, selectedSourceIndex, onResultsChange, onSourceSelect }: Props) => {
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
   const [numResults, setNumResults] = useState(5); // Default to 5 results
@@ -117,16 +116,18 @@ export const QuerySection = ({ paramSet, sources, selectedSourceIndex, onResults
             runQuery();
           }
         }}
-        InputProps={{
-          endAdornment: (
-            <InputAdornment position="end">
-              <VoiceInputButton
-                onTranscription={(text) => setQuery(text)}
-                onError={(msg) => setError(msg)}
-                disabled={!isBackendRunning || isChecking}
-              />
-            </InputAdornment>
-          ),
+        slotProps={{
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <VoiceInputButton
+                  onTranscription={(text) => setQuery(text)}
+                  onError={(msg) => setError(msg)}
+                  disabled={!isBackendRunning || isChecking}
+                />
+              </InputAdornment>
+            ),
+          },
         }}
       />
 

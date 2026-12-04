@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Box, Button, Typography, Paper } from '@mui/material';
 import { Document as PDFDocument, Page } from 'react-pdf';
-import { pdfjs } from '../../utils/pdfSetup';
+import '../../utils/pdfSetup';
 import Logger from '../../utils/logger';
 import { apiUrls } from '../../config/api';
 
@@ -26,6 +26,18 @@ export const PDFViewer = ({ selectedResult }: Props) => {
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<string>('');
 
+  // Reset the viewer when another result is selected (adjusted during render, not in an effect)
+  const [shownResult, setShownResult] = useState<EmbeddingResult | null>(null);
+  if (selectedResult !== shownResult) {
+    setShownResult(selectedResult);
+    if (selectedResult) {
+      const pageNum = Number(selectedResult.page_number);
+      setPage(pageNum && pageNum > 0 ? pageNum : 1);
+      setError(null);
+      setSelection('');
+    }
+  }
+
   const handleCopy = () => {
     const selectedText = selection || window.getSelection()?.toString();
     const textToCopy = selectedText?.trim() ? selectedText : selectedResult?.text;
@@ -37,11 +49,6 @@ export const PDFViewer = ({ selectedResult }: Props) => {
 
   useEffect(() => {
     if (selectedResult) {
-      const pageNum = Number(selectedResult.page_number);
-      setPage(pageNum && pageNum > 0 ? pageNum : 1);
-      setError(null);
-      setSelection('');
-
       // Log the PDF URL for debugging
       const pdfUrl = apiUrls.file(selectedResult.document_name);
       Logger.info('Loading PDF', 'PDFViewer.tsx', 'useEffect', 29, {
@@ -130,6 +137,7 @@ export const PDFViewer = ({ selectedResult }: Props) => {
         maxHeight: '80vh'
       }} onMouseUp={() => setSelection(window.getSelection()?.toString() || '')}>
         <PDFDocument
+          suspense={false}
           file={pdfUrl}
           onLoadSuccess={onDocumentLoadSuccess}
           onLoadError={onDocumentLoadError}

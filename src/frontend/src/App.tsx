@@ -1,4 +1,4 @@
-import { CssBaseline, ThemeProvider, createTheme, useMediaQuery, Box, Grid, Container, Paper } from '@mui/material';
+import { CssBaseline, ThemeProvider, createTheme, useMediaQuery, Box, Grid, Paper } from '@mui/material';
 import { useMemo, useState } from 'react';
 import { ThemeTestPage } from './pages/ThemeTestPage';
 import { AuthProvider } from './components/auth/AuthContext';
@@ -22,7 +22,7 @@ import TextTestPage from './pages/TextTestPage';
 import DocumentPreviewTestPage from './pages/DocumentPreviewTestPage';
 import { WebSocketTestPage } from './pages/WebSocketTestPage';
 import StatusPage from './pages/StatusPage'; // Import the new StatusPage
-import { apiUrls, apiConfig } from './config/api';
+import { apiUrls } from './config/api';
 import { useWebSocket } from './hooks/useWebSocket';
 
 function useAppTheme(mode: ThemeMode) {
@@ -66,24 +66,25 @@ function App() {
   const { isBackendRunning, isChecking } = useBackendStatus();
 
   // WebSocket setup for upload progress using the custom hook
-  const { isConnected: wsConnected } = useWebSocket({
+  useWebSocket({
     url: apiUrls.uploadProgressWebSocket(),
     onMessage: (data) => {
       Logger.debug('Received progress update', 'App.tsx', 'useWebSocket.onMessage', 47, data);
       if (data.type === 'initial_state') {
         // Uploads still processing when this connection opened: { file_id: progress }
-        const active = Object.entries(data.data ?? {}) as [string, number][];
+        const active = Object.entries((data.data ?? {}) as Record<string, number>);
         setUploadProgress(prev => ({
           ...prev,
           ...Object.fromEntries(active.map(([fileId, progress]) => [fileId, { progress, isComplete: false }])),
         }));
         return;
       }
-      if (!data.file_id) return;
+      const fileId = data.file_id;
+      if (!fileId) return;
       setUploadProgress(prev => ({
         ...prev,
-        [data.file_id]: {
-          progress: data.progress,
+        [fileId]: {
+          progress: data.progress ?? 0,
           error: data.error,
           isComplete: data.isComplete
         }
@@ -221,7 +222,7 @@ function App() {
         <Box sx={{ py: { xs: 1.5, sm: 2 }, px: { xs: 2, sm: 3 }, width: '100%' }}>
           <Grid container spacing={3}>
             {/* Left Sidebar - 3 columns for ultrawide */}
-            <Grid item xs={12} lg={3} xl={2}>
+            <Grid size={{ xs: 12, lg: 3, xl: 2 }}>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {/* 1. Theme Selector */}
                 <ThemeSelector mode={mode} onChange={setMode} />
@@ -253,14 +254,13 @@ function App() {
 
                 {/* 4. Keyword Query with Search */}
                 <QuerySection
-                  paramSet={paramSet}
                   sources={sources}
                   selectedSourceIndex={selectedSourceIndex}
                   onResultsChange={(results) => {
                     setSources(results);
                     if (results.length > 0) setSelectedSourceIndex(0);
                   }}
-                  onSourceSelect={(index, result) => {
+                  onSourceSelect={(index) => {
                     setSelectedSourceIndex(index);
                   }}
                 />
@@ -268,17 +268,17 @@ function App() {
             </Grid>
 
             {/* Right Area: DocumentPreview + Sources sidebar; stack on mobile */}
-            <Grid item xs={12} lg={9} xl={10}>
+            <Grid size={{ xs: 12, lg: 9, xl: 10 }}>
               <Grid container spacing={2}>
-                <Grid item xs={12} md={8}>
+                <Grid size={{ xs: 12, md: 8 }}>
                   <DocumentPreview selectedResult={selectedResult} />
                 </Grid>
-                <Grid item xs={12} md={4}>
+                <Grid size={{ xs: 12, md: 4 }}>
                   <Paper sx={{ p: 2, height: '100%', minHeight: { xs: 180, md: 200 } }}>
                     <SourcesSidebar
                       sources={sources}
                       selectedIndex={selectedSourceIndex}
-                      onSourceSelect={(idx, _r) => {
+                      onSourceSelect={(idx) => {
                         setSelectedSourceIndex(idx);
                         document.getElementById(`source-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                       }}

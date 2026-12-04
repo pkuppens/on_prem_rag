@@ -312,8 +312,7 @@ jobs:
         run: |
           # Run safety check for known vulnerabilities (non-blocking)
           uv export --locked --all-groups --all-extras --no-hashes --no-emit-project -o audit-requirements.txt
-          uv run --no-sync safety check -r audit-requirements.txt --json --output safety-report.json || true
-          uv run --no-sync safety check -r audit-requirements.txt || true
+          uv run --no-sync safety check -r audit-requirements.txt --save-json safety-report.json || true
       - name: Upload security reports
         uses: actions/upload-artifact@v7
         with:

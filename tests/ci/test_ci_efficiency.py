@@ -92,3 +92,15 @@ def test_unit_tests_use_every_core_of_the_runner():
 def test_security_job_writes_the_dependency_report_it_uploads():
     """The safety report in the uploaded artifact is really produced (#285)."""
     assert "--save-json safety-report.json" in run_lines("security")
+
+
+def test_workflows_and_images_run_the_python_the_project_requires():
+    """CI, the shipped containers and requires-python name the same Python (#287)."""
+    required = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["requires-python"]
+    minimum = re.match(r">=(\d+\.\d+)", required).group(1)
+    sources = [*(ROOT / ".github" / "workflows").glob("*.yml"), ROOT / "Dockerfile", ROOT / "docker" / "backend" / "Dockerfile"]
+    pattern = r"""(?:python-version: \[?["']|FROM python:|lib/python)(\d+\.\d+)"""
+
+    versions = {(path.name, found) for path in sources for found in re.findall(pattern, path.read_text(encoding="utf-8"))}
+
+    assert {version for _, version in versions} == {minimum}, sorted(versions)

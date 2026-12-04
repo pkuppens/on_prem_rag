@@ -55,7 +55,7 @@ chmod +x scripts/setup_codex.sh
 
 1. **Environment Check**: Verifies Codex environment and project structure
 2. **uv Installation**: Installs uv at system level if not present
-3. **Python Setup**: Ensures compatible Python version (3.12+)
+3. **Python Setup**: Ensures compatible Python version (3.13)
 4. **Environment Cleaning**: Optionally removes existing virtual environment
 5. **Dependency Installation**: Installs all project dependencies from `pyproject.toml`
 6. **Verification**: Tests critical dependencies (especially `httpx`)
@@ -89,11 +89,11 @@ uv --version
 ##### 2. Setup Python Environment
 
 ```bash
-# Install Python 3.12 via uv (recommended)
-uv python install 3.12
+# Install Python 3.13 via uv (recommended)
+uv python install 3.13
 
 # Pin Python version for project
-uv python pin 3.12
+uv python pin 3.13
 
 # Verify Python version
 python3 --version
@@ -181,7 +181,7 @@ Configure Codex workspace with these settings:
 version: "1"
 workspace:
   name: "on_prem_rag"
-  python_version: "3.12"
+  python_version: "3.13"
   setup_script: "scripts/setup_codex.sh"
 
 environment:
@@ -254,7 +254,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 uv python list
 
 # Install specific version
-uv python install 3.12.5
+uv python install 3.13.2
 
 # Check system Python
 which python3

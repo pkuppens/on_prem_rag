@@ -1,6 +1,6 @@
 # On-Premises RAG Solution
 
-[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-MIT%20w%2F%20Restriction-yellow.svg)](LICENSE)
 [![CI](https://github.com/pkuppens/on_prem_rag/actions/workflows/python-ci.yml/badge.svg)](https://github.com/pkuppens/on_prem_rag/actions/workflows/python-ci.yml/badge.svg)
 [![Tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](https://github.com/pkuppens/on_prem_rag/actions/workflows/python-ci.yml)
@@ -37,7 +37,7 @@ Before getting started, ensure you have the following tools installed:
 
 | Tool | Version | Why It Matters | Verification |
 | --- | --- | --- | --- |
-| **Python** | 3.12+ | Project requires Python 3.12 or newer for type hints and async features. Using an older version causes cryptic runtime errors. | `python --version` |
+| **Python** | 3.13 | Project requires Python 3.13 for type hints and async features. Using an older version causes cryptic runtime errors. | `python --version` |
 | **uv** | Latest | Fast, reliable package manager that ensures dependencies work in CI/CD and fresh environments (not just locally). | `uv --version` |
 | **Git** | Latest | Required to clone the repository and manage versions. | `git --version` |
 | **Docker** | Latest (optional) | Recommended for running services (ChromaDB, Ollama) without local setup. Not required if you run services natively. | `docker --version` |
@@ -63,10 +63,10 @@ Any version meeting the minimums in the table above is fine — you only need to
 
 ### Installing Prerequisites
 
-**Python 3.12+**:
-- **Windows**: Download from [python.org](https://www.python.org/downloads/) or use `winget install Python.Python.3.12`
-- **macOS**: `brew install python@3.12`
-- **Linux**: `sudo apt-get install python3.12` (or equivalent for your distro)
+**Python 3.13**:
+- **Windows**: Download from [python.org](https://www.python.org/downloads/) or use `winget install Python.Python.3.13`
+- **macOS**: `brew install python@3.13`
+- **Linux**: `sudo apt-get install python3.13` (or equivalent for your distro)
 
 **uv Package Manager**:
 ```bash

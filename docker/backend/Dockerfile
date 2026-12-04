@@ -5,7 +5,7 @@
 # -----------------------------------------------------------------------------
 # Builder stage: install dependencies and build native extensions
 # -----------------------------------------------------------------------------
-FROM python:3.12-slim AS builder
+FROM python:3.13-slim AS builder
 
 WORKDIR /app
 
@@ -21,7 +21,7 @@ RUN uv pip install --system -e .[dev]
 # -----------------------------------------------------------------------------
 # Runtime stage: minimal image, no build-essential
 # -----------------------------------------------------------------------------
-FROM python:3.12-slim AS runtime
+FROM python:3.13-slim AS runtime
 
 WORKDIR /app
 
@@ -32,7 +32,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl util-linux
 RUN useradd -m -u 1000 appuser
 
 # Copy installed packages and app from builder
-COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=builder /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 COPY --from=builder /app /app
 

@@ -45,7 +45,7 @@ Before running this command, ensure:
 python --version
 ```
 
-**Expected**: Python 3.12 or higher
+**Expected**: Python 3.13
 
 #### 1.2 Check Dependencies
 

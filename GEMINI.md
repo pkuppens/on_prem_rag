@@ -17,7 +17,7 @@ This project delivers an **on-premises Retrieval-Augmented Generation (RAG) syst
 
 ### Backend Architecture
 
-- **Framework**: FastAPI (Python 3.12+) with async/await patterns
+- **Framework**: FastAPI (Python 3.13) with async/await patterns
 - **Vector Database**: ChromaDB for document embeddings and similarity search
 - **Authentication**: Custom auth service with OAuth2 support (Google, Outlook)
 - **Document Processing**: Support for PDF, DOCX, and text files

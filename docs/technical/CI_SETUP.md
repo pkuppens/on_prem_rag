@@ -156,11 +156,11 @@ uv sync --dev
 uv run python scripts/setup_embedding_models.py
 ```
 
-## Disk Space (Private Repositories)
+## Disk Space
 
-Private repository runners have ~14GB free disk. The workflow uses `jlumbroso/free-disk-space` to remove pre-installed tools (Android, .NET, Haskell, etc.), freeing ~30GB before `uv sync` and HuggingFace model downloads. Without this, "No space left on device" errors can occur.
-
-Each job gets a fresh VM; runners are not shared between jobs. The free-disk-space step adds setup time (~2–5 min) but is required for all test jobs (unit, integration, performance) because they restore the HuggingFace cache and run coverage.
+The repository is public. A `ubuntu-latest` runner started with 87 GB free (run 47296841113), and the Linux virtual
+environment is about 3 GB with CPU torch (#283), so no job removes preinstalled tools. The former
+`jlumbroso/free-disk-space` step cost 2 to 3.5 minutes per job (#284).
 
 ## Job Timeouts
 

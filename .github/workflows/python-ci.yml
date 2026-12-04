@@ -28,7 +28,6 @@ jobs:
   # Python 3.12 is pinned to avoid pypika build failures with Python 3.14
   # See tests/ci/test_github_actions_setup.py for validation tests
   # See docs/technical/CI_SETUP.md for detailed documentation
-  # Private repo runners have ~14GB disk; free-disk-space avoids "No space left" errors
   setup:
     runs-on: ubuntu-latest
     strategy:
@@ -38,16 +37,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - name: Free up disk space (private repo runner limit ~14GB)
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: false
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
       - name: Set up Python and uv with caching
         uses: astral-sh/setup-uv@v7
         with:
@@ -78,16 +67,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - name: Free up disk space (private repo runner limit ~14GB)
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: false
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
       - name: Set up Python and uv with caching
         uses: astral-sh/setup-uv@v7
         with:
@@ -105,7 +84,6 @@ jobs:
           uv run ruff format --check .
 
   # Model download job - downloads lightweight CI models and warms the HF cache
-  # Private repos have ~14GB disk; use free-disk-space to avoid "No space left" errors
   model-download:
     runs-on: ubuntu-latest
     strategy:
@@ -116,16 +94,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - name: Free up disk space (private repo runner limit ~14GB)
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: false
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
       - name: Set up Python and uv with caching
         uses: astral-sh/setup-uv@v7
         with:
@@ -399,16 +367,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - name: Free up disk space (private repo runner limit ~14GB)
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: false
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
       - name: Set up Python and uv with caching
         uses: astral-sh/setup-uv@v7
         with:

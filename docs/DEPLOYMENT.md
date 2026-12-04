@@ -45,7 +45,7 @@ curl -s http://localhost:9182/api/v2/heartbeat
 
 ## Health Checks
 
-- **Backend**: `GET /health` returns `{"status": "healthy"}` when LLM and vector store are available
+- **Backend**: `GET /health` returns `{"status": "ok"}` while the process answers; it checks no dependency. Readiness of the LLM and vector store: `GET /api/v1/health?deep=true` ([spec](../openspec/specs/health-readiness/spec.md))
 - **Auth**: `GET /oauth/providers` returns configured OAuth providers
 - **ChromaDB**: `GET /api/v2/heartbeat` returns heartbeat
 

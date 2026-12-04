@@ -1,0 +1,7 @@
+schema: spec-driven
+
+context: |
+  Capability names, the capability list and the SR/SSR links are in openspec/README.md.
+  openspec/specs/ describes only behaviour that is true on main and has tests or a recorded reason.
+  Wanted but unbuilt behaviour stays in openspec/changes/ until the PR that implements it archives it.
+  Requirements are written in docs/requirements/ (SR/SSR rows); specs link to those IDs and do not repeat them.

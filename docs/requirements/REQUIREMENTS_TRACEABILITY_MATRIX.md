@@ -5,7 +5,7 @@
 **Portfolio (delivery):** [EPIC-001](../../project/portfolio/epics/EPIC-001.md), [FEAT-001](../../project/program/features/FEAT-001.md)–[FEAT-006](../../project/program/features/FEAT-006.md).
 
 Created: 2026-04-06  
-Updated: 2026-04-06
+Updated: 2026-12-04
 
 ## How to read this matrix
 
@@ -37,7 +37,7 @@ Updated: 2026-04-06
 | SR-005 | Persistence of artefacts | UR-001 | FEAT-001, FEAT-005 | [VECTOR_STORE.md](../technical/VECTOR_STORE.md) | VAL-SR-005 | Integration tests; deployment volumes |
 | SR-006 | Configurable models | UR-005 | FEAT-003 | [LLM.md](../technical/LLM.md), [EMBEDDING.md](../technical/EMBEDDING.md) | VAL-SR-006 | Config tests; docs |
 | SR-007 | Authenticated access | UR-006 | FEAT-002, FEAT-006 | [SECURITY.md](../technical/SECURITY.md) | VAL-SR-007 | Auth service tests |
-| SR-008 | Health / readiness | UR-006 | FEAT-005 | [DEPLOYMENT.md](../DEPLOYMENT.md) | VAL-SR-008 | Health endpoint tests |
+| SR-008 | Health / readiness | UR-006 | FEAT-005 | [DEPLOYMENT.md](../DEPLOYMENT.md) | VAL-SR-008 | [health-readiness spec](../../openspec/specs/health-readiness/spec.md); [test_query_health_api.py](../../tests/test_query_health_api.py) |
 | SR-009 | Offline-first; optional externals bounded | UR-005 | EPIC-001, FEAT-003 | SR-009 | VAL-SR-009 | NFR review; config docs |
 | SR-010 | Web client | UR-002 | FEAT-002 | [FRONTEND_API_CONFIGURATION.md](../FRONTEND_API_CONFIGURATION.md) | VAL-SR-010 | Frontend tests per docs |
 | SR-011 | RBAC, audit, transport security | UR-006 | FEAT-006 | [SECURITY.md](../technical/SECURITY.md) | VAL-SR-011 | Security-focused tests |

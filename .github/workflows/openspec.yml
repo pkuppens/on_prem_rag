@@ -1,0 +1,36 @@
+name: openspec
+
+# Validates the specs in openspec/. Needs only Node, so it stays a separate job that does not wait for the Python stack.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "openspec/**"
+      - ".github/workflows/openspec.yml"
+  push:
+    branches: [main]
+    paths:
+      - "openspec/**"
+      - ".github/workflows/openspec.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Validate specs
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: npx -y @fission-ai/openspec@2.3.0 validate --specs --strict

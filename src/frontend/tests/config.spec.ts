@@ -1,39 +1,49 @@
-import { test, expect } from '@playwright/test';
-import { apiUrls, apiConfig } from '../src/config/api';
+import { test, expect, type Page } from '@playwright/test';
+
+// The module reads `import.meta.env`, which only Vite provides, so it is evaluated in the browser.
+const API_MODULE = '/src/config/api.ts';
+
+async function loadApiConfig(page: Page) {
+  await page.goto('/');
+  return page.evaluate(async (modulePath) => {
+    const { apiUrls, apiConfig } = await import(/* @vite-ignore */ modulePath);
+    return {
+      config: { ...apiConfig },
+      file: apiUrls.file('test.pdf') as string,
+      upload: apiUrls.upload('fast') as string,
+      query: apiUrls.query() as string,
+      progressSocket: apiUrls.uploadProgressWebSocket() as string,
+      fileWithSpaces: apiUrls.file('my document.pdf') as string,
+      uploadWithAmpersand: apiUrls.upload('fast&reliable') as string,
+    };
+  }, API_MODULE);
+}
 
 test.describe('API Configuration', () => {
-  test('should construct correct URLs in development', () => {
-    // Test file URL construction
-    expect(apiUrls.file('test.pdf')).toBe('http://localhost:8000/api/v1/documents/test.pdf/content');
+  test('should construct correct URLs in development', async ({ page }) => {
+    const urls = await loadApiConfig(page);
 
-    // Test upload URL construction
-    expect(apiUrls.upload('fast')).toBe('http://localhost:8000/api/v1/documents?params_name=fast');
-
-    // Test query URL construction
-    expect(apiUrls.query()).toBe('http://localhost:8000/api/v1/retrieval/chunks');
-
-    // Test WebSocket URL construction
-    expect(apiUrls.uploadProgressWebSocket()).toBe('ws://localhost:8000/ws/upload-progress');
+    expect(urls.file).toBe('http://localhost:8000/api/v1/documents/test.pdf/content');
+    expect(urls.upload).toBe('http://localhost:8000/api/v1/documents?params_name=fast');
+    expect(urls.query).toBe('http://localhost:8000/api/v1/retrieval/chunks');
+    expect(urls.progressSocket).toBe('ws://localhost:8000/ws/upload-progress');
   });
 
-  test('should have correct configuration in development', () => {
-    expect(apiConfig.baseUrl).toBe('http://localhost:8000');
-    expect(apiConfig.websocketUrl).toBe('ws://localhost:8000');
-    expect(apiConfig.timeout).toBe(30000);
-    expect(apiConfig.debug).toBe(true);
+  test('should have correct configuration in development', async ({ page }) => {
+    const { config } = await loadApiConfig(page);
+
+    expect(config).toMatchObject({
+      baseUrl: 'http://localhost:8000',
+      websocketUrl: 'ws://localhost:8000',
+      timeout: 30000,
+      debug: true,
+    });
   });
 
-  test('should handle URL encoding correctly', () => {
-    // Test with special characters in filename
-    const filenameWithSpaces = 'my document.pdf';
-    expect(apiUrls.file(filenameWithSpaces)).toBe(
-      'http://localhost:8000/api/v1/documents/my%20document.pdf/content',
-    );
+  test('should handle URL encoding correctly', async ({ page }) => {
+    const urls = await loadApiConfig(page);
 
-    // Test with special characters in parameter set
-    const paramSetWithSpecialChars = 'fast&reliable';
-    expect(apiUrls.upload(paramSetWithSpecialChars)).toBe(
-      'http://localhost:8000/api/v1/documents?params_name=fast%26reliable',
-    );
+    expect(urls.fileWithSpaces).toBe('http://localhost:8000/api/v1/documents/my%20document.pdf/content');
+    expect(urls.uploadWithAmpersand).toBe('http://localhost:8000/api/v1/documents?params_name=fast%26reliable');
   });
 });

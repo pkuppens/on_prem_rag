@@ -48,16 +48,22 @@ The pre-push hook performs the following actions:
    - Validates that `uv` is installed and available
 
 2. **Dependency Installation**:
-   - Runs `uv sync --group dev` to ensure all dependencies are installed
-   - Fails if dependency installation fails
+   - Runs `uv sync --group dev --locked` to ensure all dependencies are installed
+   - Fails if dependency installation fails or `uv.lock` is outdated
 
-3. **Unit Test Execution**:
+3. **Lint and Format Verification**:
+   - Runs `ruff check` and `ruff format --check`; Markdown is excluded in `pyproject.toml`
+   - Never modifies or stages files, because the hook cannot add anything to the commits being pushed
+   - To fix a blocked push: `uv run ruff check --fix .` and `uv run ruff format .`, commit, push again
+   - After a change to `githooks/pre-push`, reinstall it with the setup script
+
+4. **Unit Test Execution**:
    - Runs `uv run pytest -m "not internet and not slow"` to execute fast unit tests
    - Uses the same test configuration as GitHub Actions
    - Excludes slow and internet-dependent tests for faster feedback
 
-4. **Push Blocking**:
-   - Blocks the push if any tests fail
+5. **Push Blocking**:
+   - Blocks the push if lint, format or any tests fail
    - Provides clear error messages and instructions
    - Shows bypass options for emergency situations
 

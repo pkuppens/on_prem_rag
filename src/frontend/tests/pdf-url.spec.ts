@@ -1,44 +1,39 @@
 import { test, expect } from '@playwright/test';
-import { apiUrls } from '../src/config/api';
+import { minimalPdf } from './helpers/minimalPdf';
 
-test.describe('PDF URL Construction', () => {
-  test('should construct correct PDF URL for backend endpoint', async ({ page }) => {
-    // Navigate to a page that uses PDF viewer
-    await page.goto('http://localhost:5173/?test=pdf');
+const contentUrl = (name: string) => `http://localhost:8000/api/v1/documents/${name}/content`;
 
-    // Check that the test PDF URL is correct
-    const testPdfUrl = apiUrls.file('2303.18223v16.pdf');
-
-    // Verify the URL is accessible
-    const response = await page.request.get(testPdfUrl);
-    expect(response.status()).toBe(200);
-    expect(response.headers()['content-type']).toContain('application/pdf');
+test.describe('PDF URL Construction (mocked backend)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.routeWebSocket(/\/ws\/upload-progress/, () => {});
+    await page.route('**/api/v1/documents/*/content', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/pdf', body: minimalPdf() }),
+    );
   });
 
-  test('should serve uploaded PDF files correctly', async ({ page }) => {
-    // Mock the file upload response
-    await page.route('**/api/v1/documents', async route => {
-      await route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({ message: 'Document uploaded and processed successfully' })
-      });
-    });
+  test('should request the test PDF from the content endpoint', async ({ page }) => {
+    const contentRequest = page.waitForRequest(contentUrl('2303.18223v16.pdf'));
 
-    // Navigate to the PDF test page
-    await page.goto('http://localhost:5173/?test=pdf');
+    await page.goto('/?test=pdf');
 
-    // Upload a test PDF file
-    const fileChooserPromise = page.waitForEvent('filechooser');
-    await page.click('text=Drag and drop files here');
-    const fileChooser = await fileChooserPromise;
-    await fileChooser.setFiles('tests/test_data/2303.18223v16.pdf');
+    await contentRequest;
+    await expect(page.locator('a[href*="api/v1/documents"]')).toHaveAttribute('href', contentUrl('2303.18223v16.pdf'));
+  });
 
-    // Wait for upload to complete
-    await page.waitForSelector('text=Upload completed successfully', { timeout: 10000 });
+  test('should upload a PDF and then show it from its content URL', async ({ page }) => {
+    await page.route('**/api/v1/documents', (route) =>
+      route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ status: 'uploaded' }) }),
+    );
+    await page.goto('/?test=pdf');
+    const upload = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/v1/documents'));
+    const contentRequest = page.waitForRequest(contentUrl('uploaded.pdf'));
 
-    // Check that the PDF URL is updated correctly
-    const pdfUrl = await page.locator('a[href*="api/v1/documents"]').getAttribute('href');
-    expect(pdfUrl).toBe(apiUrls.file('2303.18223v16.pdf'));
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name: 'uploaded.pdf', mimeType: 'application/pdf', buffer: minimalPdf() });
+
+    expect((await upload).headers()['content-type']).toContain('multipart/form-data');
+    await contentRequest;
+    await expect(page.locator('a[href*="api/v1/documents"]')).toHaveAttribute('href', contentUrl('uploaded.pdf'));
   });
 });

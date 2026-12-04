@@ -177,6 +177,20 @@ def test_serve_document_as_text_not_found_returns_404(tmp_path):
     assert response.status_code == 404
 
 
+def test_serve_pdf_content_has_pdf_media_type(tmp_path):
+    """As a user I want a cited PDF to open in the viewer, so I can verify the answer.
+    Technical: GET /api/v1/documents/{filename}/content returns the file bytes as application/pdf.
+    """
+    (tmp_path / "report.pdf").write_bytes(b"%PDF-1.4 report")
+
+    with patch("backend.query_service.api.documents.uploaded_files_dir", tmp_path):
+        response = client.get("/api/v1/documents/report.pdf/content")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content == b"%PDF-1.4 report"
+
+
 def test_serve_async_uploaded_document_from_task_dir(tmp_path):
     """As a user I want to open a cited document that I uploaded via the async upload, so I can verify the answer.
     Technical: async uploads store files in <upload_dir>/<task_id>/<name>_<ts>.ext; /content must find them (#214).

@@ -278,7 +278,7 @@ exclude_lines = [
     "def __repr__",               # Standard special methods
     "raise NotImplementedError",
     "if __name__ == .__main__.:",
-    "pass",                       # Empty implementations
+    '^\s*pass\s*(#.*)?$',         # Empty implementations: a bare `pass` only, not "password" or "bypass"
 ]
 show_missing = true # Show line numbers of missing coverage
 

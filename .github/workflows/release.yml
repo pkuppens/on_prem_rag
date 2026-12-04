@@ -102,8 +102,8 @@ jobs:
           prerelease: ${{ contains(steps.version.outputs.version, 'alpha') || contains(steps.version.outputs.version, 'beta') || contains(steps.version.outputs.version, 'rc') }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish to PyPI (optional - requires PYPI_TOKEN secret)
-        if: false  # Set to true when ready to publish to PyPI
+      - name: Publish to PyPI (needs variable READY_FOR_PYPI=true and secret PYPI_TOKEN)
+        if: vars.READY_FOR_PYPI == 'true'  # Repository variable; unset means no publishing
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}

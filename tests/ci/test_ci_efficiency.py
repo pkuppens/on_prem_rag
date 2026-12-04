@@ -104,3 +104,12 @@ def test_workflows_and_images_run_the_python_the_project_requires():
     versions = {(path.name, found) for path in sources for found in re.findall(pattern, path.read_text(encoding="utf-8"))}
 
     assert {version for _, version in versions} == {minimum}, sorted(versions)
+
+
+def test_pypi_publishing_is_switched_on_by_a_repository_variable():
+    """Releases publish to PyPI only after the owner opts in, without editing the workflow (#289)."""
+    steps = workflow("release.yml")["jobs"]["release"]["steps"]
+
+    publish = next(step for step in steps if step.get("name", "").startswith("Publish to PyPI"))
+
+    assert publish["if"] == "vars.READY_FOR_PYPI == 'true'"

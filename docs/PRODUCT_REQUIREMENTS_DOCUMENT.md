@@ -52,7 +52,7 @@ Aligned with [EPIC-001](../project/portfolio/epics/EPIC-001.md) and program feat
 ## Non-functional requirements
 
 - **Offline-first:** Core ingestion and Q&A shall run **without requiring** the public internet. **Optional** cloud or remote inference **must** be **explicitly configured**, disableable, and documented (see [SYSTEM_REQUIREMENTS.md](requirements/SYSTEM_REQUIREMENTS.md) SR-009).
-- **Runtime:** Compatible with **Python 3.12+** (see [README.md](../README.md)) and modern browsers for the shipped UI.
+- **Runtime:** Compatible with **Python 3.13** (see [README.md](../README.md)) and modern browsers for the shipped UI.
 - **Packaging:** Docker (or documented container layout) for repeatable environments ([DEPLOYMENT.md](DEPLOYMENT.md)).
 - **Testing:** Automated tests with coverage expectations per [TEST_STRATEGY.md](testing/TEST_STRATEGY.md) and CI; traceability to **VAL-SR-*** in the RTM.
 - **Security:** Role-based access control, audit logging, and encrypted transport where deployed ([technical/SECURITY.md](technical/SECURITY.md)).

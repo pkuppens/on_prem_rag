@@ -7,7 +7,7 @@ This guide describes how to enable CUDA/GPU support for PyTorch on local develop
 
 ## Python Version
 
-**Python 3.12 and 3.13** are fully supported by PyTorch 2.6+ with CUDA. No need to downgrade. The project `requires-python = ">=3.12,<3.14"` is compatible.
+**Python 3.12 and 3.13** are fully supported by PyTorch 2.6+ with CUDA. No need to downgrade. The project `requires-python = ">=3.13,<3.14"` is compatible.
 
 ## How torch is installed
 

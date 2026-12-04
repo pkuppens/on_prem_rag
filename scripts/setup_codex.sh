@@ -96,10 +96,10 @@ setup_python_environment() {
     log_info "Current Python version: $python_version"
 
     # Install Python if needed using uv
-    if [[ "$python_version" == "Not found" ]] || ! python3 -c "import sys; exit(0 if sys.version_info >= (3, 12) else 1)" 2>/dev/null; then
+    if [[ "$python_version" == "Not found" ]] || ! python3 -c "import sys; exit(0 if sys.version_info >= (3, 13) else 1)" 2>/dev/null; then
         log_info "Installing/updating Python using uv..."
-        uv python install 3.12
-        uv python pin 3.12
+        uv python install 3.13
+        uv python pin 3.13
     fi
 
     log_success "Python environment ready"

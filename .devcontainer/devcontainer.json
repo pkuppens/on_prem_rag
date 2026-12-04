@@ -1,6 +1,6 @@
 {
-	"name": "Python 3.12 Development Container",
-	"image": "mcr.microsoft.com/devcontainers/python:3.12",
+	"name": "Python 3.13 Development Container",
+	"image": "mcr.microsoft.com/devcontainers/python:3.13",
 
 	"features": {
 		"ghcr.io/devcontainers/features/common-utils:2": {

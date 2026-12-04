@@ -29,9 +29,9 @@ class TestPythonVersionConstraints:
 
     def test_python_version_constraint_excludes_3_14(self) -> None:
         """As a developer I want Python 3.14 to be excluded from allowed versions,
-        so I can prevent pypika build failures due to ast.Str removal.
+        so I can run only on versions the project is tested with (see docs/technical/CI_SETUP.md).
 
-        Technical: requires-python should be >=3.12,<3.14 to exclude Python 3.14.
+        Technical: requires-python should be >=3.13,<3.14 to exclude Python 3.14.
         Validation: Parse pyproject.toml and verify the constraint format.
         """
         pyproject_path = Path(__file__).parent.parent.parent / "pyproject.toml"
@@ -41,18 +41,18 @@ class TestPythonVersionConstraints:
 
         requires_python = pyproject["project"]["requires-python"]
 
-        # Should exclude Python 3.14 due to pypika incompatibility
-        assert ">=3.12" in requires_python, "Should support Python 3.12+"
-        assert "<3.14" in requires_python, "Should exclude Python 3.14 due to pypika incompatibility"
+        # Python 3.14 is evaluated but not adopted yet
+        assert ">=3.13" in requires_python, "Should require Python 3.13"
+        assert "<3.14" in requires_python, "Should exclude Python 3.14 until it is adopted (CI_SETUP.md)"
 
         # Verify the constraint is properly formatted
-        assert re.match(r">=3\.12,<3\.14", requires_python), f"Invalid constraint format: {requires_python}"
+        assert re.match(r">=3\.13,<3\.14", requires_python), f"Invalid constraint format: {requires_python}"
 
     def test_uv_python_version_is_pinned(self) -> None:
         """As a developer I want uv to use a specific Python version,
         so I can ensure consistent builds across environments.
 
-        Technical: requires-python should exclude Python 3.14 to prevent pypika issues.
+        Technical: requires-python should exclude Python 3.14 until it is adopted.
         Validation: Check that requires-python constraint excludes Python 3.14.
         """
         pyproject_path = Path(__file__).parent.parent.parent / "pyproject.toml"
@@ -66,9 +66,9 @@ class TestPythonVersionConstraints:
         project_config = pyproject["project"]
         requires_python = project_config["requires-python"]
 
-        # Should exclude Python 3.14 due to pypika incompatibility
-        assert ">=3.12" in requires_python, "Should support Python 3.12+"
-        assert "<3.14" in requires_python, "Should exclude Python 3.14 due to pypika incompatibility"
+        # Python 3.14 is evaluated but not adopted yet
+        assert ">=3.13" in requires_python, "Should require Python 3.13"
+        assert "<3.14" in requires_python, "Should exclude Python 3.14 until it is adopted (CI_SETUP.md)"
 
 
 @pytest.mark.ci_setup
@@ -78,14 +78,14 @@ class TestGitHubActionsWorkflow:
     As a developer I want the GitHub Actions workflow to use compatible Python
     versions, so I can prevent CI failures due to version mismatches.
 
-    Technical: Validate that the workflow YAML specifies Python 3.12 in the matrix.
+    Technical: Validate that the workflow YAML specifies Python 3.13 in the matrix.
     """
 
     def test_workflow_python_version_matrix(self) -> None:
-        """As a developer I want the GitHub Actions workflow to use Python 3.12,
+        """As a developer I want the GitHub Actions workflow to use Python 3.13,
         so I can ensure consistency with local development and avoid CI failures.
 
-        Technical: workflow YAML should specify python-version: ["3.12"] in matrix.
+        Technical: workflow YAML should specify python-version: ["3.13"] in matrix.
         Validation: Parse workflow file and verify Python version specification.
         """
         workflow_path = Path(__file__).parent.parent.parent / ".github" / "workflows" / "python-ci.yml"
@@ -94,13 +94,13 @@ class TestGitHubActionsWorkflow:
 
         workflow_content = workflow_path.read_text(encoding="utf-8")
 
-        # Check that Python 3.12 is specified in the matrix
-        assert 'python-version: ["3.12"]' in workflow_content, "Workflow should use Python 3.12"
+        # Check that Python 3.13 is specified in the matrix
+        assert 'python-version: ["3.13"]' in workflow_content, "Workflow should use Python 3.13"
 
         # Ensure no other Python versions are specified
         python_version_matches = re.findall(r'python-version:\s*\["([^"]+)"\]', workflow_content)
         for version in python_version_matches:
-            assert version == "3.12", f"All Python versions should be 3.12, found: {version}"
+            assert version == "3.13", f"All Python versions should be 3.13, found: {version}"
 
 
 @pytest.mark.ci_setup
@@ -125,7 +125,7 @@ class TestDependencyInstallation:
 
         # Check that we're using a compatible Python version
         python_version = sys.version_info
-        assert python_version >= (3, 12), f"Python version {python_version} should be >= 3.12"
+        assert python_version >= (3, 13), f"Python version {python_version} should be >= 3.13"
         assert python_version < (3, 14), f"Python version {python_version} should be < 3.14"
 
         # Test that uv is available

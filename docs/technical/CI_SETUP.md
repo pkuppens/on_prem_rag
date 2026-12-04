@@ -10,25 +10,29 @@ The project uses GitHub Actions for continuous integration with a multi-job work
 
 ### Current Configuration
 
-- **Python Version**: 3.12 (pinned)
-- **Constraint**: `>=3.12,<3.14` in `pyproject.toml`
-- **UV Configuration**: `python-version = "3.12"` in `[tool.uv]`
+- **Python Version**: 3.13, for development, CI and the shipped containers (#287)
+- **Constraint**: `>=3.13,<3.14` in `pyproject.toml`
 
 ### Rationale
 
-Python 3.12 is pinned to avoid compatibility issues with dependencies:
+| Version | Upstream status (2026-12) | Verdict |
+|---|---|---|
+| 3.12 | Security fixes only, until 2028-10 | Replaced |
+| **3.13** | Security fixes until 2029-10 | **Chosen**: already the development version, so CI tests what developers run |
+| 3.14 | Bugfix releases, until 2030-10 | Next candidate, not adopted yet |
 
-1. **pypika Incompatibility**: The `pypika==0.48.9` package (dependency of `chromadb>=0.4.0`) is incompatible with Python 3.14
-2. **AST Changes**: Python 3.14 removed the `ast.Str` attribute, breaking pypika's build process
-3. **Build Failures**: This causes `uv sync --dev` to fail with `AttributeError: module 'ast' has no attribute 'Str'`
+3.14 evaluation (2026-12, Linux, with only the version constraint changed): the dependencies resolve with minor updates
+(pydantic, tiktoken), install, and 1194 unit tests pass; the 3 failures are the tests that assert the version
+constraint. The earlier blocker (`pypika` failing to build) is gone with `pypika` 0.51. Not covered by that run:
+slow, integration, GPU and Ollama tiers, and the Docker images.
 
 ### Version Management
 
-The Python version is managed in multiple places:
+The Python version is named in these places; `tests/ci/test_ci_efficiency.py` fails when they disagree:
 
-- `pyproject.toml`: `requires-python = ">=3.12,<3.14"`
-- `pyproject.toml`: `[tool.uv] python-version = "3.12"`
-- `.github/workflows/python-ci.yml`: `python-version: ["3.12"]`
+- `pyproject.toml`: `requires-python`
+- `.github/workflows/*.yml`: `python-version`
+- `Dockerfile` and `docker/backend/Dockerfile`: `FROM python:...`
 
 ## GitHub Actions Workflow
 
@@ -152,7 +156,7 @@ Test the setup process manually:
 
 ```bash
 # Check Python version
-python --version  # Should be 3.12.x
+python --version  # Should be 3.13.x
 
 # Test uv sync
 uv sync --dev
@@ -215,21 +219,15 @@ Coverage is posted as a PR comment only when coverage < 60% (to reduce notificat
 
 ### Common Issues
 
-#### 1. Python 3.14 Build Failures
+#### 1. Wrong Python Version
 
-**Symptoms**: `AttributeError: module 'ast' has no attribute 'Str'` during `uv sync`
+**Symptoms**: `uv sync` reports that the interpreter is incompatible with `requires-python`
 
-**Cause**: pypika package incompatibility with Python 3.14
-
-**Solution**: Ensure Python 3.12 is being used:
+**Solution**:
 
 ```bash
-# Check current Python version
-python --version
-
-# Force Python 3.12 with uv
-uv python install 3.12
-uv sync --python 3.12 --dev
+uv python install 3.13
+uv sync --python 3.13 --dev
 ```
 
 #### 2. UV Installation Failures
@@ -312,12 +310,12 @@ A separate **Repository Cleanup** workflow reduces GitHub Actions storage usage:
 ### Regular Checks
 
 1. **Dependency Updates**: Monitor for new versions of critical dependencies
-2. **Python Version Support**: Check when Python 3.14 compatibility is available
+2. **Python Version Support**: Reconsider Python 3.14 (see Python Version Constraints)
 3. **Workflow Performance**: Monitor job execution times and optimize as needed
 
 ### Updating Python Version
 
-When Python 3.14 compatibility is available:
+When moving to a newer Python:
 
 1. Update `pyproject.toml` constraints
 2. Update workflow matrix
@@ -340,7 +338,6 @@ Monitor cache hit rates and job durations in the Actions UI.
 - [GitHub Actions Documentation](https://docs.github.com/en/actions)
 - [UV Package Manager](https://github.com/astral-sh/uv)
 - [HuggingFace Transformers](https://huggingface.co/docs/transformers)
-- [pypika Issue Tracker](https://github.com/kayak/pypika)
 
 ## Code Files
 

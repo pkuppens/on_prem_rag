@@ -33,7 +33,7 @@ chmod +x scripts/setup_codex.sh
 
 1. Checks environment and project structure
 2. Installs uv at system level if not present
-3. Sets up Python 3.12+ environment
+3. Sets up Python 3.13 environment
 4. Optionally cleans existing virtual environment
 5. Installs all project dependencies from pyproject.toml
 6. Verifies critical dependencies (especially httpx)

@@ -15,7 +15,7 @@ This document provides a comprehensive manual testing guide for the authenticati
 
 ### System Requirements
 
-- Python 3.12 or higher
+- Python 3.13
 - UV package manager (installed and configured)
 - Active internet connection for OAuth2 providers
 - Web browser for interactive testing

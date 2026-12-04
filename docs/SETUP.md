@@ -4,7 +4,7 @@ This guide provides instructions for setting up the development environment for 
 
 ## Prerequisites
 
-- Python 3.12 or higher, I use 3.13.2 for development and 3.12 for implicit portability testing
+- Python 3.13 (development and CI)
 - `uv` package manager. Can be installed via
   - `winget install astral-sh.uv`
   - `pip install uv`
@@ -69,7 +69,7 @@ This usually happens because `just` was installed while Cursor (or another app) 
     uv sync --group dev
     ```
 
-    This installs the project in editable mode with all development dependencies (pytest, ruff, pre-commit, etc.). `uv` automatically uses Python 3.13.2 if available, or falls back to the project's `requires-python` range (3.12–3.14).
+    This installs the project in editable mode with all development dependencies (pytest, ruff, pre-commit, etc.). `uv` uses a Python 3.13 that matches the project's `requires-python`, and downloads one if needed.
 
     **CRITICAL DEPENDENCY MANAGEMENT RULE**:
 

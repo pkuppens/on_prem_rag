@@ -1,7 +1,7 @@
 # Test Strategy
 
 Created: 2025-02-20  
-Updated: 2026-04-06
+Updated: 2026-12-04
 
 ## Overview
 
@@ -82,7 +82,7 @@ No tests were removed in this audit. Recommendations are for optimisation (Task 
 
 - **In scope**: `src/backend` (line and branch coverage).
 - **Out of scope**: Notebooks, scripts, tooling, frontend.
-- **CI gate**: the unit test job runs with `--cov-fail-under=70` (line + branch, as measured by `coverage.py`) and fails below it. Baseline on `main`-equivalent CI: 71.3% (line-only: 74.4%). Raise the floor as the baseline rises; do not lower it (see the `test-coverage` skill).
+- **CI gate**: the unit test job runs with `--cov-fail-under=70` (line + branch, as measured by `coverage.py`) and fails below it. Baseline after anchoring the `pass` exclusion (#271): 76.5% (line-only: 79.7%). Raise the floor as the baseline rises; do not lower it (see the `test-coverage` skill).
 - **Per-area floors**: `coverage_floors.toml` holds a floor per package (and for the weakest files in priority packages such as `medical_agents`). The unit job fails if any area drops below its own floor, so a weak area cannot hide behind a strong total. Floors only go up: the check prints `raise floor to N` when an area has improved, and the bump belongs in the same PR. Lowering one needs owner approval and a linked recovery issue. Check locally with `python .claude/skills/test-coverage/coverage_tool.py floors` after a `run`.
 - **CI target**: 80% line coverage. Below it the job emits a GitHub warning annotation but does not fail.
 - **Accepted gap**: the gate only measures the unit job, which deselects `slow`, `ollama`, `docker`, `internet` and `ci_skip` tests. Code only exercised by those tests counts as uncovered, and we accept a 70% floor because of this. Mocking or stubbing those paths so they count toward the unit number is preferred but not required.

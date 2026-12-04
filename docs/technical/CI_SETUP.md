@@ -44,12 +44,15 @@ All checks start at once; only the coverage comment and the summary wait for oth
 |---|---|---|
 | Lint | `lint` dependency group (ruff) | `ruff check --no-fix` and `ruff format --check` |
 | Security Scan | `audit` dependency group (bandit, safety) | bandit on `src/`; safety on the exported lockfile (non-blocking) |
-| Unit Tests | all dependencies | Fast tests with coverage, one pytest worker per logical core |
+| Unit Tests | all dependencies | Fast tests with coverage, one pytest worker per physical core |
 | Performance Tests | all dependencies | Slow tests, sequential |
 | Integration Tests | all dependencies | Internet-dependent tests, sequential |
 | Frontend | npm dependencies, Chromium | Audit, lint, build, Playwright |
 | Coverage comment | nothing | After the unit tests, on pull requests |
 | CI Summary | nothing | After all of the above |
+
+The runner has 2 physical and 4 logical cores. Measured once each on CI (#285): 2 workers ran the unit tests in 71 s, 4
+workers in 87 s, so `-n auto` stays.
 
 There is no warm-up job: each test job restores the uv and HuggingFace caches and downloads what is missing.
 

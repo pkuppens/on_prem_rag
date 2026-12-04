@@ -84,9 +84,9 @@ def test_test_jobs_fetch_missing_models_themselves(job):
     assert "setup_embedding_models.py --ci" in run_lines(job)
 
 
-def test_unit_tests_use_every_core_of_the_runner():
+def test_unit_tests_let_pytest_size_the_worker_pool():
     """The worker count follows the runner instead of a fixed number (#285)."""
-    assert "pytest -n logical --dist loadfile" in run_lines("test-unit")
+    assert "pytest -n auto --dist loadfile" in run_lines("test-unit")
 
 
 def test_security_job_writes_the_dependency_report_it_uploads():

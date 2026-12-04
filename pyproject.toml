@@ -231,7 +231,7 @@ python_files = ["test_*.py"]
 addopts = "-v --durations=20 -n auto --dist loadfile -m 'not slow and not internet and not ollama and not docker and not cloud_llm'"
 # -n auto: use all available cores locally (capped at 8 by conftest.py pytest_configure)
 # --dist loadfile: keep tests from the same file on the same worker (preserves class/module fixtures)
-# CI overrides this with -n logical: -n auto counts physical cores, 2 of the 4 on a public GitHub runner
+# CI uses the same -n auto, which gives 2 workers on a public GitHub runner (2 physical, 4 logical cores)
 # Silence deprecation warnings from third-party packages (nemoguardrails, pydantic, langchain, etc.)
 filterwarnings = [
     "ignore::DeprecationWarning",

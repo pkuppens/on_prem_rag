@@ -3696,6 +3696,10 @@ dev = [
 ]
 
 [package.dev-dependencies]
+audit = [
+    { name = "bandit" },
+    { name = "safety" },
+]
 dev = [
     { name = "bandit" },
     { name = "dbt-core" },
@@ -3707,9 +3711,13 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
+    { name = "ruff" },
     { name = "safety" },
     { name = "seaborn" },
     { name = "streamlit" },
+]
+lint = [
+    { name = "ruff" },
 ]
 
 [package.metadata]
@@ -3780,6 +3788,10 @@ requires-dist = [
 provides-extras = ["dev"]
 
 [package.metadata.requires-dev]
+audit = [
+    { name = "bandit", specifier = ">=1.9.4" },
+    { name = "safety", specifier = ">=3.2.11" },
+]
 dev = [
     { name = "bandit", specifier = ">=1.9.4" },
     { name = "dbt-core", specifier = ">=1.10.23" },
@@ -3791,10 +3803,12 @@ dev = [
     { name = "pytest-asyncio", specifier = ">=0.23.8" },
     { name = "pytest-cov", specifier = ">=6.1.1" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
+    { name = "ruff", specifier = ">=0.11.12" },
     { name = "safety", specifier = ">=3.2.11" },
     { name = "seaborn", specifier = ">=0.13.2" },
     { name = "streamlit", specifier = ">=1.61.1" },
 ]
+lint = [{ name = "ruff", specifier = ">=0.11.12" }]
 
 [[package]]
 name = "onnxruntime"

@@ -1,12 +1,5 @@
-# Model Download Only - Fast iteration for CI model-download debugging
-#
-# Trigger: workflow_dispatch only (manual). Use for validating model-download
-# fixes without running full Python CI (~4 min vs full pipeline).
-#
-# Follows Cleanup pattern: subject to cleanup-github-actions.sh (Step 4 keeps
-# most recent per workflow+branch).
-#
-# IMPORTANT: Steps must match python-ci.yml model-download job.
+# Model Download Only - manual check of the CI embedding model download (scripts/setup_embedding_models.py --ci)
+# without running the full Python CI. Subject to cleanup-github-actions.sh.
 ---
 name: Model Download Only
 

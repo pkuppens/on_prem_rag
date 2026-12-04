@@ -34,15 +34,20 @@ The Python version is managed in multiple places:
 
 ### Job Structure
 
-1. **Verify CI base (GHCR)**: Pulls the shared container image before any job uses `container:` (fails fast with a job summary if auth or tag is wrong)
-2. **Setup Job**: Installs dependencies and warms the UV cache
-3. **Lint Job**: Runs code quality checks (depends on setup)
-4. **Model Download Job**: Downloads embedding models (depends on setup)
-5. **Unit Tests**: Fast tests in the CI base container (depends on setup + verify; does not wait for model-download — uses cache restore + offline-friendly ensure step)
-6. **Performance Tests**: Slow tests in the CI base container, conditional execution
-7. **Integration Tests**: Internet-dependent tests in the CI base container, conditional execution
-8. **Security Scan**: Vulnerability scanning (depends on setup; runs on the default runner, not the CI base image)
-9. **CI Summary**: Aggregates results from all jobs
+All checks start at once; only the coverage comment and the summary wait for other jobs (#285).
+
+| Job | Installs | Runs |
+|---|---|---|
+| Lint | `lint` dependency group (ruff) | `ruff check --no-fix` and `ruff format --check` |
+| Security Scan | `audit` dependency group (bandit, safety) | bandit on `src/`; safety on the exported lockfile (non-blocking) |
+| Unit Tests | all dependencies | Fast tests with coverage, one pytest worker per core |
+| Performance Tests | all dependencies | Slow tests, sequential |
+| Integration Tests | all dependencies | Internet-dependent tests, sequential |
+| Frontend | npm dependencies, Chromium | Audit, lint, build, Playwright |
+| Coverage comment | nothing | After the unit tests, on pull requests |
+| CI Summary | nothing | After all of the above |
+
+There is no warm-up job: each test job restores the uv and HuggingFace caches and downloads what is missing.
 
 ### No CI container (#286)
 
@@ -73,14 +78,14 @@ The **Cloud LLM Test** workflow (`.github/workflows/cloud-llm.yml`) runs separat
 Per-step shell exports for HuggingFace model caching (do **not** set `HF_HOME` at workflow root to `github.workspace` — it conflicts with `~/.cache` used by `actions/cache`):
 
 ```yaml
-# Inside a run: step (model-download, test-unit, etc.)
+# Inside a run: step (test-unit, etc.)
 run: |
   export HF_HOME=$HOME/.cache/huggingface
   export TRANSFORMERS_CACHE=$HOME/.cache/huggingface/hub
   export SENTENCE_TRANSFORMERS_HOME=$HOME/.cache/huggingface/sentence_transformers
 ```
 
-For model-download steps, additional env vars prevent encoding and progress-bar issues in CI:
+For steps that download models, additional env vars prevent encoding and progress-bar issues in CI:
 
 ```yaml
 env:
@@ -95,7 +100,7 @@ env:
 The workflow uses multiple cache layers:
 
 1. **Python and uv** (via `astral-sh/setup-uv`): Python installs and UV dependency cache. Invalidates when `uv.lock` or `pyproject.toml` changes. First runs are slower; cached runs skip Python/UV install.
-2. **HuggingFace Models**: Cached based on `pyproject.toml` and `uv.lock` hash—invalidates when deps change. Setup script tweaks do not invalidate. Restore-keys allow fallback to older cache. Container **test-unit** and **test-performance** jobs also run **`scripts/setup_embedding_models.py --ci`** after cache restore (network allowed for that step only) so models exist under `$HOME/.cache/huggingface` when cache restore misses or the base image layout differs.
+2. **HuggingFace Models**: Cached based on `pyproject.toml` and `uv.lock` hash—invalidates when deps change. Setup script tweaks do not invalidate. Restore-keys allow fallback to older cache. The test jobs run **`scripts/setup_embedding_models.py --ci`** after the cache restore (network allowed for that step), so models exist when the restore misses.
 3. **Pytest Cache**: Cached based on test files and pyproject.toml. Speeds up test collection on subsequent runs.
 
 ## Local Validation
@@ -114,7 +119,7 @@ uv run pytest -m "not internet and not slow"
 
 ### Heavy Test Tiers in Pre-Push (Dev PC)
 
-CI deselects `slow`, `ollama` and `docker` tests (2-core runners, no GPU, no LLM). The heavy tiers run
+CI deselects `ollama` and `docker` tests, and `slow` tests in the unit job (no GPU, no LLM). The heavy tiers run
 in the pre-push hook instead (`githooks/pre-push` → `scripts/pre_push_tiers.py`), on whichever machine
 can run them:
 
@@ -325,7 +330,7 @@ The workflow is optimized for cached runs:
 
 - **astral-sh/setup-uv**: Replaces manual curl install and separate cache step. Caches both Python and UV dependencies.
 - **Shallow checkout** (`fetch-depth: 1`): Faster Git clone.
-- **Parallelism**: lint, model-download, security, and **test-unit** (after setup + verify) run in overlapping waves; performance/integration still wait on model-download + verify.
+- **Parallelism**: all checks start at once (see Job Structure).
 - **Smart cache invalidation**: UV cache invalidates on lock file changes; HF cache invalidates on `pyproject.toml`/`uv.lock` changes (dep-driven), not on setup script or application code changes.
 
 Monitor cache hit rates and job durations in the Actions UI.

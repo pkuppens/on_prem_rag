@@ -1,13 +1,60 @@
 # Test Strategy
 
 Created: 2025-02-20  
-Updated: 2026-12-04
+Updated: 2026-12-05
 
 ## Overview
 
 This document defines the testing strategy for the on-premises RAG project: test pyramid policy, marker usage, and deduplication guidelines. It supports issue #118 (testing strategy redesign).
 
 **Requirements traceability:** Automated tests primarily evidence **VAL-SR-*** rows in [requirements/REQUIREMENTS_TRACEABILITY_MATRIX.md](../requirements/REQUIREMENTS_TRACEABILITY_MATRIX.md). Per-change mini-matrices: [requirements-design-test-traceability.md](../technical/requirements-design-test-traceability.md).
+
+## Test Levels
+
+Pick the lowest level that can observe the behaviour. External and component interfaces come first for requirements; doctests
+and unit tests are for internal logic with real branching.
+
+| Level | Target | Real | Faked |
+|---|---|---|---|
+| Doctest / unit | pure internal logic | the function | I/O |
+| Component contract | ports and adapters of a bounded context | the context, embedded stores in `tmp_path` | LLM, embedding model, network |
+| External interface | HTTP / WebSocket / CLI | app, routing, middleware, validation | models, external services |
+| End to end | main user flow | full stack | nothing (marked, outside the gate) |
+
+Every test asserts observable behaviour; no execute-only tests. Mock only what is slow or external (model, network).
+
+## Risk Tiers
+
+Test depth follows the impact of failure.
+
+| Risk tier | Areas | Coverage target | Scenarios |
+|---|---|---|---|
+| High | security and privacy, query, ingestion and persistence, memory isolation | >= 85% | every scenario tested, including negative ones |
+| Medium | agents, speech and realtime, LLM gateway, configuration | >= 80% | every scenario tested or a recorded reason |
+| Low | evaluation, data analysis, utilities | >= 70%, or removed | main behaviour |
+
+The targets are goals (#261); the enforced floors are in `coverage_floors.toml`. For high-risk requirements, show once that
+the test fails when the behaviour is broken. Pin a known bug with `xfail(strict=True, reason="BUG: #NNN")`.
+
+## Requirement Traceability
+
+Requirements are the SR/SSR rows in [docs/requirements/](../requirements/); [openspec/specs/](../../openspec/README.md)
+describes them as testable scenarios and links the IDs. A test names the scenario it verifies:
+
+```python
+@pytest.mark.requirement("health-readiness", "Root liveness")
+def test_root_liveness(): ...
+```
+
+The first argument is the spec folder, the second the text after `#### Scenario:`. The marker also works on a class or in
+`pytestmark`. Run all tests of the marked kind with `uv run pytest -m requirement`.
+
+```bash
+uv run python scripts/requirement_trace.py   # scenarios per capability, and those without tests
+```
+
+The report is added to the CI unit job summary. A scenario without a test is listed there. A marker that matches no
+scenario fails the report and the unit tests, so renaming a scenario means updating its tests.
 
 ## Test Pyramid Policy
 

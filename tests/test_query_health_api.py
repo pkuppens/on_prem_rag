@@ -1,7 +1,8 @@
 """Interface tests for the query service health endpoints.
 
 Each test class verifies one requirement of openspec/specs/health-readiness/spec.md (SR-008); each docstring names the
-scenario. The vector store and the LLM provider are faked; the app, routing and error handlers are real.
+scenario, and the requirement marker traces the test to it. The vector store and the LLM provider are faked; the app,
+routing and error handlers are real.
 """
 
 from __future__ import annotations
@@ -39,12 +40,14 @@ def dependencies(*, store_error: str | None = None, llm_healthy: bool = True, ll
 
 
 class TestLivenessWithoutDependencyChecks:
+    @pytest.mark.requirement("health-readiness", "Root liveness")
     def test_root_liveness(self):
         """Scenario: Root liveness."""
         response = client.get("/health")
         assert response.status_code == 200
         assert response.json() == {"status": "ok"}
 
+    @pytest.mark.requirement("health-readiness", "Liveness while dependencies are down")
     @pytest.mark.parametrize("path", ["/health", "/api/v1/health", "/api/v1/health?deep=false"])
     def test_liveness_while_dependencies_are_down(self, path):
         """Scenario: Liveness while dependencies are down."""
@@ -61,6 +64,7 @@ class TestDeepHealthRollup:
         assert response.status_code == 200
         return response.json()
 
+    @pytest.mark.requirement("health-readiness", "All components healthy")
     def test_all_components_healthy(self):
         """Scenario: All components healthy."""
         data = self._deep()
@@ -68,12 +72,14 @@ class TestDeepHealthRollup:
         assert set(data["components"]) == {"database", "llm", "vector", "auth", "websocket"}
         assert data["components"]["llm"] == {"status": "ok", "backend": "test-backend"}
 
+    @pytest.mark.requirement("health-readiness", "LLM provider unhealthy")
     def test_llm_provider_unhealthy(self):
         """Scenario: LLM provider unhealthy."""
         data = self._deep(llm_healthy=False)
         assert data["status"] == "degraded"
         assert data["components"]["llm"]["status"] == "error"
 
+    @pytest.mark.requirement("health-readiness", "Vector store unavailable")
     def test_vector_store_unavailable(self):
         """Scenario: Vector store unavailable."""
         data = self._deep(store_error="store down")
@@ -81,6 +87,7 @@ class TestDeepHealthRollup:
         for component in ("database", "vector"):
             assert data["components"][component] == {"status": "error", "detail": "store down"}
 
+    @pytest.mark.requirement("health-readiness", "Invalid LLM configuration")
     def test_invalid_llm_configuration(self):
         """Scenario: Invalid LLM configuration."""
         data = self._deep(llm_config_error="unknown backend")
@@ -89,6 +96,7 @@ class TestDeepHealthRollup:
 
 
 class TestComponentReadiness:
+    @pytest.mark.requirement("health-readiness", "Vector store available")
     @pytest.mark.parametrize("component", ["database", "vector"])
     def test_vector_store_available(self, component):
         """Scenario: Vector store available."""
@@ -96,6 +104,7 @@ class TestComponentReadiness:
             response = client.get(f"/api/v1/health/{component}")
         assert response.status_code == 200
 
+    @pytest.mark.requirement("health-readiness", "Vector store not available")
     @pytest.mark.parametrize("component", ["database", "vector"])
     def test_vector_store_not_available(self, component):
         """Scenario: Vector store not available."""
@@ -105,6 +114,7 @@ class TestComponentReadiness:
         assert response.headers["content-type"] == "application/problem+json"
         assert "store down" in response.json()["detail"]
 
+    @pytest.mark.requirement("health-readiness", "LLM provider ready")
     def test_llm_provider_ready(self):
         """Scenario: LLM provider ready."""
         with dependencies():
@@ -112,6 +122,7 @@ class TestComponentReadiness:
         assert response.status_code == 200
         assert response.json() == {"status": "ok", "backend": "test-backend"}
 
+    @pytest.mark.requirement("health-readiness", "LLM provider not ready")
     @pytest.mark.parametrize(
         ("faults", "reason"),
         [({"llm_healthy": False}, "not healthy"), ({"llm_config_error": "unknown backend"}, "unknown backend")],
@@ -126,6 +137,7 @@ class TestComponentReadiness:
 
 
 class TestAuthAndWebsocketComponentsAreNotProbed:
+    @pytest.mark.requirement("health-readiness", "Placeholder components")
     @pytest.mark.parametrize("component", ["auth", "websocket"])
     def test_placeholder_components(self, component):
         """Scenario: Placeholder components."""

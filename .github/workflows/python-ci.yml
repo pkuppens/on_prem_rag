@@ -119,6 +119,9 @@ jobs:
       - name: Check per-package coverage floors
         # Ratchet per area (coverage_floors.toml) so weak packages cannot hide behind the total
         run: uv run python .claude/skills/test-coverage/coverage_tool.py --json coverage.json floors
+      - name: Add requirement traceability to job summary
+        # Lists scenarios of openspec/specs without tests; fails on a marker that matches no scenario
+        run: uv run python scripts/requirement_trace.py >> $GITHUB_STEP_SUMMARY
       - name: Upload coverage reports
         uses: actions/upload-artifact@v7
         with:

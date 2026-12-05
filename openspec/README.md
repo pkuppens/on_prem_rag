@@ -9,6 +9,8 @@ system must offer; the specs here say *how that is observed*, as scenarios a tes
 - Wanted but unbuilt behaviour stays in `changes/` until the PR that implements it archives it.
 - Capability names are kebab-case nouns, named after what a caller gets, not after a Python package.
 - The `## Purpose` section of each spec links the SR/SSR IDs. Do not copy the requirement text.
+- A test claims a scenario with `@pytest.mark.requirement("<capability>", "<scenario>")`; see
+  [TEST_STRATEGY.md](../docs/testing/TEST_STRATEGY.md#requirement-traceability).
 - A known bug is pinned with `xfail(strict=True)` and has an issue.
 
 Validate (also run by CI):

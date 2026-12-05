@@ -310,6 +310,7 @@ dev = [
     { include-group = "audit" },
     "dbt-core>=1.10.23",
     "dbt-duckdb>=1.11.1",
+    "diff-cover>=12.0.0",
     "jupyter>=1.1.1",
     "matplotlib>=3.10.6",
     "plotly>=6.3.1",

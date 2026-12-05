@@ -11,9 +11,10 @@ from backend.audit_trail.domain.entities import (
     CloudQueryAuditEntry,
     GuardrailEventEntry,
     PatientIsolationAuditEntry,
+    QueryEventEntry,
 )
 
-AuditEntry = Union[CloudQueryAuditEntry, GuardrailEventEntry, PatientIsolationAuditEntry]
+AuditEntry = Union[CloudQueryAuditEntry, GuardrailEventEntry, PatientIsolationAuditEntry, QueryEventEntry]
 
 
 @dataclass
@@ -33,10 +34,11 @@ class AuditQuery:
 class IAuditStore(ABC):
     """Port interface for audit entry persistence.
 
-    Implementations must handle all three audit entry types:
+    Implementations must handle all audit entry types:
     - CloudQueryAuditEntry
     - GuardrailEventEntry
     - PatientIsolationAuditEntry
+    - QueryEventEntry
     """
 
     @abstractmethod

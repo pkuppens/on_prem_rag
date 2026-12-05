@@ -39,6 +39,7 @@ services:
       - ./src:/app/src
       - ./tests:/app/tests
       - uploaded-files-data:/app/uploaded_files
+      - audit-data:/app/data/audit
     environment:
       - CHROMA_HOST=chroma
       - CHROMA_PORT=8000
@@ -128,3 +129,4 @@ volumes:
   ollama-data:
   frontend-node-modules:
   uploaded-files-data:
+  audit-data:

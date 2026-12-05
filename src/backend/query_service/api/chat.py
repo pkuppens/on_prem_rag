@@ -11,7 +11,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from backend.query_service.application.query_orchestrator import QueryOrchestrator
+from backend.query_service.adapters.audit import AuditTrailAdapter
+from backend.query_service.application.query_orchestrator import QueryOrchestrator, new_query_id
 from backend.rag_pipeline.config.llm_config import get_llm_config
 from backend.rag_pipeline.core.llm_providers import ModelNotFoundError
 from backend.rag_pipeline.utils.logging import StructuredLogger
@@ -23,7 +24,7 @@ from .metrics import get_metrics
 logger = StructuredLogger(__name__)
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
 
-orchestrator = QueryOrchestrator()
+orchestrator = QueryOrchestrator(audit_trail=AuditTrailAdapter())
 
 
 class ChatMessage(BaseModel):
@@ -98,10 +99,12 @@ async def chat(payload: ChatRequest) -> ChatResponse:
 
         history = [{"role": m.role, "content": m.content} for m in payload.messages[:-1]]
 
+        query_id = new_query_id()
         chunks = orchestrator.retrieve_relevant_chunks(
             question,
             top_k=payload.top_k,
             similarity_threshold=payload.similarity_threshold,
+            query_id=query_id,
         )
 
         if not chunks:
@@ -113,7 +116,9 @@ async def chat(payload: ChatRequest) -> ChatResponse:
                 average_similarity=0.0,
             )
 
-        answer = orchestrator.generate_answer(question, chunks, conversation_history=history if history else None)
+        answer = orchestrator.generate_answer(
+            question, chunks, conversation_history=history if history else None, query_id=query_id
+        )
 
         avg_sim = sum(c["similarity_score"] for c in chunks) / len(chunks)
         confidence = "high" if avg_sim > 0.8 else "medium" if avg_sim > 0.6 else "low"
@@ -161,7 +166,10 @@ def _stream_chat_events(
         )
         return
 
-    chunks = orchestrator.retrieve_relevant_chunks(question, top_k=top_k, similarity_threshold=similarity_threshold)
+    query_id = new_query_id()
+    chunks = orchestrator.retrieve_relevant_chunks(
+        question, top_k=top_k, similarity_threshold=similarity_threshold, query_id=query_id
+    )
     if not chunks:
         yield _format_sse({"type": "answer", "content": "I couldn't find relevant information to answer your question."})
         yield _format_sse({"type": "sources", "sources": [], "chunks_retrieved": 0})
@@ -169,8 +177,8 @@ def _stream_chat_events(
 
     yield _format_sse({"type": "sources", "sources": _sources(chunks), "chunks_retrieved": len(chunks)})
     yield from _stream_answer(
-        orchestrator.generate_answer_stream(question, chunks, conversation_history=history or None),
-        lambda: orchestrator.generate_answer(question, chunks, conversation_history=history or None),
+        orchestrator.generate_answer_stream(question, chunks, conversation_history=history or None, query_id=query_id),
+        lambda: orchestrator.generate_answer(question, chunks, conversation_history=history or None, query_id=query_id),
     )
 
 

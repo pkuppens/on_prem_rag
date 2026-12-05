@@ -13,6 +13,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from backend.query_service.domain.request_context import signed_in_user
 from backend.rag_pipeline.utils.logging import StructuredLogger
 
 from ..exception_handlers import PROBLEM_JSON
@@ -37,7 +38,7 @@ def _problem(request: Request, status: int, detail: str) -> JSONResponse:
 
 
 class AuthenticationMiddleware(BaseHTTPMiddleware):
-    """Check the session token with the auth service and keep the signed-in user in ``request.state.user``."""
+    """Check the session token with the auth service and make the signed-in user known to the request."""
 
     async def dispatch(self, request: Request, call_next) -> Response:
         if not authentication_required() or request.method == "OPTIONS" or not _is_protected(request.url.path):
@@ -60,5 +61,5 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
             logger.error("Auth service failed to check a session", url=url, status=answer.status_code)
             return _problem(request, 503, "Sign-in cannot be checked at the moment")
 
-        request.state.user = answer.json()
+        signed_in_user.set(answer.json())
         return await call_next(request)

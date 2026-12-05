@@ -1,97 +1,72 @@
 """Adapter to the Audit Trail BC.
 
-Connects the Query Service's IAuditTrail port to the Audit Trail BC's
-AuditService.
+Connects the Query Service's IAuditTrail port to the audit store. The trail is on unless
+``AUDIT_TRAIL_ENABLED=false`` and is appended to ``AUDIT_TRAIL_PATH`` as one JSON object per line (ADR 0001).
 """
 
 from __future__ import annotations
 
-from typing import Any
+import os
+from hashlib import sha256
+from pathlib import Path
 
-from backend.audit_trail.application.audit_service import AuditService
-from backend.audit_trail.domain.value_objects import (
-    ActorReference,
-    AuditMetadata,
-    ResourceReference,
-)
+from backend.audit_trail.domain.entities import QueryEventEntry
+from backend.audit_trail.domain.value_objects import hash_identifier
+from backend.audit_trail.infrastructure.audit_store import FileAuditStore
+from backend.audit_trail.ports.audit_store import IAuditStore
+from backend.query_service.domain.request_context import signed_in_user
 from backend.query_service.ports.audit import IAuditTrail
+from backend.rag_pipeline.utils.logging import StructuredLogger
+from backend.shared.utils.directory_utils import get_data_dir
+
+logger = StructuredLogger(__name__)
+
+
+def _digest(text: str) -> str:
+    return sha256(text.encode("utf-8", errors="replace")).hexdigest()
+
+
+def _switched_off() -> bool:
+    return os.getenv("AUDIT_TRAIL_ENABLED", "true").strip().lower() in ("0", "false", "no")
+
+
+def _configured_store() -> IAuditStore:
+    return FileAuditStore(Path(os.getenv("AUDIT_TRAIL_PATH") or get_data_dir() / "audit" / "audit.jsonl"))
 
 
 class AuditTrailAdapter(IAuditTrail):
-    """Adapter that delegates to the Audit Trail BC.
+    """Record query events in an audit store, storing digests instead of texts and names.
 
-    Wraps the AuditService and translates Query Service events into
-    Audit Trail domain types.
+    A failure to record is logged and does not stop the question from being answered.
     """
 
-    def __init__(self, audit_service: AuditService | None = None) -> None:
-        """Initialize with an optional AuditService.
+    def __init__(self, store: IAuditStore | None = None) -> None:
+        """Use ``store``, or the file store that the environment configures at the moment of each event."""
+        self._store = store
 
-        Args:
-            audit_service: The AuditService to delegate to.
-                If None, creates a no-op adapter that logs nothing.
-        """
-        self._service = audit_service
+    def log_query_received(self, query_id: str, question: str) -> None:
+        self._record(QueryEventEntry(event="question", query_id=query_id, question_hash=_digest(question)))
 
-    def log_query_received(self, query_id: str, question: str, user_id: str, session_id: str) -> None:
-        """Log query received via the AuditService."""
-        if not self._service:
+    def log_retrieval(self, query_id: str, chunk_count: int, strategy: str, document_names: list[str]) -> None:
+        documents = sorted({_digest(name) for name in document_names})
+        entry = QueryEventEntry(event="retrieval", query_id=query_id, chunk_count=chunk_count, strategy=strategy)
+        entry.document_hashes = documents
+        self._record(entry)
+
+    def log_answer(self, query_id: str, answer: str) -> None:
+        self._record(QueryEventEntry(event="answer", query_id=query_id, answer_hash=_digest(answer)))
+
+    def log_error(self, query_id: str, error_type: str, stage: str) -> None:
+        self._record(QueryEventEntry(event="error", query_id=query_id, error_type=error_type, stage=stage))
+
+    def _record(self, entry: QueryEventEntry) -> None:
+        if self._store is None and _switched_off():
             return
-
-        import hashlib
-
-        actor = ActorReference(
-            user_id=user_id,
-            session_hash=hashlib.sha256(session_id.encode()).hexdigest()[:16] if session_id else "",
-        )
-        resource = ResourceReference(
-            resource_type="query",
-            resource_id=query_id,
-        )
-        metadata = AuditMetadata(
-            query_hash=hashlib.sha256(question.encode()).hexdigest()[:32],
-        )
-
-        self._service.log_cloud_query(
-            actor=actor,
-            resource=resource,
-            metadata=metadata,
-            cloud_query_text=question[:200],
-            cloud_provider="local",
-        )
-
-    def log_retrieval(self, query_id: str, chunk_count: int, strategy: str) -> None:
-        """Log retrieval event."""
-        # No dedicated retrieval log method in AuditService yet
-        # Logged as part of the query context
-        pass
-
-    def log_answer(self, query_id: str, question: str, answer: str, confidence: str) -> None:
-        """Log answer generation."""
-        # Currently handled as part of the cloud query event above
-        pass
-
-    def log_error(self, query_id: str, error: str, stage: str) -> None:
-        """Log an error during query processing."""
-        if not self._service:
-            return
-
-        import hashlib
-
-        from backend.audit_trail.domain.entities import GuardrailAction, GuardrailType
-
-        actor = ActorReference(
-            user_id="system",
-            session_hash="",
-        )
-        metadata = AuditMetadata(
-            query_hash=hashlib.sha256(query_id.encode()).hexdigest()[:32],
-        )
-
-        self._service.log_guardrail_event(
-            actor=actor,
-            guardrail_type=GuardrailType.INPUT_VALIDATION,
-            action=GuardrailAction.BLOCKED,
-            metadata=metadata,
-            reason_code=f"QUERY_ERROR:{stage}:{error[:100]}",
-        )
+        user = signed_in_user.get()
+        if user:
+            entry.user_hash = hash_identifier(str(user.get("username", "")))
+            entry.user_role = str(user.get("roles", ""))
+        try:
+            (self._store or _configured_store()).store(entry)
+        except OSError as e:
+            logger.error("Audit event could not be recorded", event_type=entry.event, query_id=entry.query_id, error=str(e))

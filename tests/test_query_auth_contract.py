@@ -55,6 +55,7 @@ def sign_in(tmp_path):
 def query(monkeypatch):
     """The query service requiring sign-in, calling the auth app (or ``transport``) to check sessions."""
     monkeypatch.setenv("AUTH_REQUIRED", "true")
+    monkeypatch.setenv("AUTH_DEFAULT_ROLE", "gp")  # authorisation has its own contract
     transport = {"value": httpx.ASGITransport(app=auth.app)}
     with patch.object(authentication.httpx, "AsyncClient", lambda **kwargs: _RealClient(transport=transport["value"], **kwargs)):
         client = TestClient(app, client=(f"query-auth-{next(_clients)}", 50000))

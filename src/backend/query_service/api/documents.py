@@ -35,6 +35,7 @@ from backend.shared.utils.directory_utils import (
 )
 
 from .metrics import get_metrics
+from .permissions import MAY_READ, MAY_WRITE
 
 logger = StructuredLogger(__name__)
 
@@ -54,7 +55,7 @@ async def process_document_background(file_path, filename: str, params_name: str
     get_metrics().record_ingestion()
 
 
-@router.get("")
+@router.get("", dependencies=MAY_READ)
 async def list_documents() -> dict[str, list[str]]:
     """Return a list of uploaded document filenames, from single and multi file uploads."""
     logger.info("GET /api/v1/documents")
@@ -69,7 +70,7 @@ class DocumentFromUrlRequest(BaseModel):
     params_name: str = Field(default=DEFAULT_PARAM_SET_NAME, description="Parameter set for processing")
 
 
-@router.post("/ingest-from-url")
+@router.post("/ingest-from-url", dependencies=MAY_WRITE)
 async def upload_document_from_url(payload: DocumentFromUrlRequest, background_tasks: BackgroundTasks) -> dict:
     """Download a document from a URL and process it for RAG."""
     url_str = str(payload.url)
@@ -265,7 +266,7 @@ async def process_async_task_documents(task_id: str, params_name: str) -> None:
         file_upload_service.update_processing_status(task_id, "error", -1.0, "Processing failed")
 
 
-@router.post("", response_model=None)
+@router.post("", response_model=None, dependencies=MAY_WRITE)
 async def create_document(
     request: Request,
     background_tasks: BackgroundTasks,
@@ -300,7 +301,7 @@ async def create_document(
     return await sync_upload_single_file(single, background_tasks, params_name)
 
 
-@router.get("/tasks/{task_id}", response_model=ProcessingStatus)
+@router.get("/tasks/{task_id}", response_model=ProcessingStatus, dependencies=MAY_READ)
 async def get_processing_status(task_id: str) -> ProcessingStatus:
     """Return async upload task status."""
     status = file_upload_service.get_processing_status(task_id)
@@ -309,7 +310,7 @@ async def get_processing_status(task_id: str) -> ProcessingStatus:
     return status
 
 
-@router.delete("/tasks/{task_id}", status_code=204)
+@router.delete("/tasks/{task_id}", status_code=204, dependencies=MAY_WRITE)
 async def cleanup_task(task_id: str) -> Response:
     """Remove task workspace after completed or failed processing."""
     status = file_upload_service.get_processing_status(task_id)
@@ -341,7 +342,7 @@ def resolve_document_path(filename: str) -> Path:
     raise HTTPException(status_code=404, detail=f"Document not found: {filename}")
 
 
-@router.delete("/{document_id}", status_code=204)
+@router.delete("/{document_id}", status_code=204, dependencies=MAY_WRITE)
 async def delete_document(document_id: str) -> None:
     """Delete a document file and its vector chunks."""
     filename = document_id
@@ -358,7 +359,7 @@ async def delete_document(document_id: str) -> None:
         raise HTTPException(status_code=500, detail="Failed to delete document file") from e
 
 
-@router.get("/{document_id}/content", response_model=None)
+@router.get("/{document_id}/content", response_model=None, dependencies=MAY_READ)
 async def get_document_content(
     document_id: str,
     request: Request,

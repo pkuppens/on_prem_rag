@@ -15,6 +15,7 @@ import pytest
 
 from backend.access_control.domain.value_objects import (
     ROLE_DEFINITIONS,
+    AccessDecision,
     DataScope,
     Permission,
     Role,
@@ -106,3 +107,30 @@ class TestDataScopeIsolation:
         scope = DataScope(user_id="admin-001", role=Role.ADMIN)
         with pytest.raises(PermissionError):
             scope.apply_to_query({"query": "blood pressure"})
+
+
+class TestRoleAndPermissionFacts:
+    """As a security officer I want the facts about roles to match the permissions they hold."""
+
+    @pytest.mark.parametrize("role", list(Role))
+    def test_role_flags_agree_with_permissions(self, role: Role) -> None:
+        held = ROLE_DEFINITIONS[role]
+
+        assert role.display_name
+        assert role.can_access_patient_data is held.can_read_patient_data()
+        assert role.can_modify_system is held.has_permission(Permission.CONFIGURE_SYSTEM)
+        assert role.can_view_audit_logs is held.has_permission(Permission.VIEW_AUDIT_LOGS)
+        assert held.can_read_all_patients() is DataScope(user_id="u", role=role).has_full_access
+        assert held.can_query_cloud() is role.can_access_patient_data
+        assert str(held).startswith(role.display_name)
+
+    @pytest.mark.parametrize("permission", list(Permission))
+    def test_no_permission_is_both_data_and_audit(self, permission: Permission) -> None:
+        assert not (permission.is_data_access and permission.is_audit_permission)
+
+    def test_decisions_say_why(self) -> None:
+        scope = DataScope(user_id="u", role=Role.GP)
+
+        assert AccessDecision.allow(scope, Permission.READ_ALL_RECORDS).granted
+        assert not AccessDecision.deny("no").granted
+        assert AccessDecision.deny_guardrail("isolation", "no").guardrail_triggered == "isolation"

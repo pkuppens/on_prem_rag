@@ -11,6 +11,7 @@ from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, g
 from backend.rag_pipeline.utils.logging import StructuredLogger
 
 from .metrics import get_metrics
+from .permissions import MAY_ASK, MAY_READ
 
 logger = StructuredLogger(__name__)
 router = APIRouter(prefix="/api/v1/retrieval", tags=["retrieval"])
@@ -35,7 +36,7 @@ class ConversationRequest(BaseModel):
     text: str
 
 
-@router.post("/chunks")
+@router.post("/chunks", dependencies=MAY_READ)
 async def query_documents(payload: QueryRequest) -> dict:
     """Return matching chunks for a query."""
     if not payload.query:
@@ -53,7 +54,7 @@ async def query_documents(payload: QueryRequest) -> dict:
         raise HTTPException(status_code=500, detail=f"Error during query: {str(e)}") from e
 
 
-@router.post("/conversations")
+@router.post("/conversations", dependencies=MAY_ASK)
 async def process_conversation_endpoint(payload: ConversationRequest) -> dict:
     """Process a medical conversation through the RAG pipeline."""
     if not payload.text:

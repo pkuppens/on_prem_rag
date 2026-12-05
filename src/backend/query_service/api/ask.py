@@ -21,6 +21,7 @@ from backend.stt.transcriber import SUPPORTED_AUDIO_FORMATS
 
 from .errors import model_unavailable_detail
 from .metrics import get_metrics
+from .permissions import MAY_ASK
 
 logger = StructuredLogger(__name__)
 router = APIRouter(prefix="/api/v1/qa", tags=["qa"])
@@ -72,7 +73,7 @@ class VoiceAskResponse(AskResponse):
     transcription_latency_ms: int = Field(..., description="Transcription duration in milliseconds")
 
 
-@router.post("", response_model=AskResponse)
+@router.post("", response_model=AskResponse, dependencies=MAY_ASK)
 async def ask_question(payload: AskRequest) -> AskResponse:
     """Ask a question about uploaded documents and get an answer with sources."""
     if not payload.question.strip():
@@ -126,7 +127,7 @@ async def ask_question(payload: AskRequest) -> AskResponse:
 MAX_VOICE_AUDIO_SIZE = 50 * 1024 * 1024
 
 
-@router.post("/voice", response_model=VoiceAskResponse)
+@router.post("/voice", response_model=VoiceAskResponse, dependencies=MAY_ASK)
 async def ask_voice(audio: UploadFile = File(..., description="Audio file (e.g. WAV, MP3, WebM)")) -> VoiceAskResponse:
     """Voice query: transcribe audio, then run RAG question-answering."""
     if not audio.filename:

@@ -21,6 +21,7 @@ from backend.rag_pipeline.utils.logging import StructuredLogger
 from .errors import model_unavailable_detail
 from .exception_handlers import INTERNAL_ERROR
 from .metrics import get_metrics
+from .permissions import MAY_ASK
 
 logger = StructuredLogger(__name__)
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
@@ -79,7 +80,7 @@ class ChatResponse(BaseModel):
     average_similarity: float
 
 
-@router.post("", response_model=ChatResponse)
+@router.post("", response_model=ChatResponse, dependencies=MAY_ASK)
 async def chat(payload: ChatRequest) -> ChatResponse:
     """Conversational RAG: answer with message history context."""
     if not payload.messages:
@@ -203,7 +204,7 @@ def _stream_chat_response(
     yield _format_sse({"type": "done"})
 
 
-@router.post("/stream")
+@router.post("/stream", dependencies=MAY_ASK)
 async def chat_stream(payload: ChatRequest) -> StreamingResponse:
     """Stream chat response as Server-Sent Events (SSE)."""
     if not payload.messages:

@@ -92,3 +92,17 @@ The system SHALL respect the number of results and the minimum score asked for.
 
 - **WHEN** `top_k` and a similarity threshold are given
 - **THEN** at most `top_k` results are returned, none scoring below the threshold
+
+### Requirement: Search without an answer
+
+`POST /api/v1/retrieval/chunks` SHALL return the chunks nearest in meaning to a query, without calling a language model.
+
+#### Scenario: Chunk search
+
+- **WHEN** a client posts a query
+- **THEN** the response lists up to `top_k` chunks best first, each with its own text, source and score, and the best text
+
+#### Scenario: Chunk search without a query
+
+- **WHEN** the query is missing or empty
+- **THEN** the request is rejected and the store is not searched

@@ -6,17 +6,22 @@ count a few known words, so similarity is predictable, and the cross-encoder mod
 
 from __future__ import annotations
 
+import itertools
 from unittest.mock import patch
 
 import pytest
+from fastapi.testclient import TestClient
 
 from backend.ingestion.domain.value_objects import Chunk
 from backend.ingestion.infrastructure.vector_store import get_vector_store_write
+from backend.query_service.api import query
+from backend.query_service.api.app import app
 from backend.retrieval.application.search_service import create_retrieval_service
 from backend.retrieval.infrastructure.vector_store_config import VectorStoreConfig
 
 VOCABULARY = ["pain", "sleep", "diet", "ibuprofen"]
 STRATEGIES = ["dense", "sparse", "bm25", "hybrid"]
+_hosts = itertools.count()
 
 CORPUS = {
     "painkillers.pdf": "ibuprofen relieves pain pain",
@@ -189,3 +194,35 @@ class TestLimits:
 
         assert names(results) == ["sleep.pdf"]
         assert all(r["similarity_score"] >= 0.8 for r in results)
+
+
+class TestChunkSearchRoute:
+    @pytest.fixture
+    def client(self, config):
+        with (
+            patch.object(query.query_service.vector_store_manager, "config", config),
+            patch("backend.rag_pipeline.core.embeddings.get_embedding_model", return_value=WordCountEmbedder()),
+        ):
+            yield TestClient(app, client=(f"chunk-search-{next(_hosts)}", 50000))
+
+    @pytest.mark.requirement("retrieval", "Chunk search")
+    def test_chunks_carry_their_own_score(self, client):
+        response = client.post("/api/v1/retrieval/chunks", json={"query": "sleep", "top_k": 5})
+
+        assert response.status_code == 200
+        body = response.json()
+        results = body["all_results"]
+        assert results[0]["document_name"] == "sleep.pdf"
+        assert body["primary_result"] == results[0]["text"] == CORPUS["sleep.pdf"]
+        assert all(r["text"] == CORPUS[r["document_name"]] and r["page_number"] == 3 for r in results)
+        scores = [r["similarity_score"] for r in results]
+        assert scores == sorted(scores, reverse=True) and scores[0] > scores[1]
+        assert len(client.post("/api/v1/retrieval/chunks", json={"query": "sleep", "top_k": 2}).json()["all_results"]) == 2
+
+    @pytest.mark.requirement("retrieval", "Chunk search without a query")
+    @pytest.mark.parametrize("payload", [{}, {"query": ""}])
+    def test_no_query(self, client, payload):
+        with patch.object(query.query_service, "query") as search:
+            assert client.post("/api/v1/retrieval/chunks", json=payload).status_code in (400, 422)
+
+        search.assert_not_called()

@@ -5,7 +5,7 @@ Implements POST /api/v1/chat with message history and SSE streaming.
 """
 
 import json
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Iterator
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -13,8 +13,10 @@ from pydantic import BaseModel, Field
 
 from backend.query_service.application.query_orchestrator import QueryOrchestrator
 from backend.rag_pipeline.config.llm_config import get_llm_config
+from backend.rag_pipeline.core.llm_providers import ModelNotFoundError
 from backend.rag_pipeline.utils.logging import StructuredLogger
 
+from .errors import model_unavailable_detail
 from .metrics import get_metrics
 
 logger = StructuredLogger(__name__)
@@ -44,6 +46,19 @@ class ChatRequest(BaseModel):
         default=False,
         description="When True (stream only), skip RAG retrieval and stream LLM response directly.",
     )
+
+
+def _sources(chunks: list[dict]) -> list[dict]:
+    """Source references of the retrieved chunks, with a preview of at most 200 characters."""
+    return [
+        {
+            "document_name": c["document_name"],
+            "page_number": c.get("page_number", "unknown"),
+            "similarity_score": c["similarity_score"],
+            "text_preview": (c["text"][:200] + "...") if len(c["text"]) > 200 else c["text"],
+        }
+        for c in chunks
+    ]
 
 
 def _format_sse(data: dict) -> str:
@@ -99,22 +114,12 @@ async def chat(payload: ChatRequest) -> ChatResponse:
 
         answer = orchestrator.generate_answer(question, chunks, conversation_history=history if history else None)
 
-        sources = [
-            {
-                "document_name": c["document_name"],
-                "page_number": c.get("page_number", "unknown"),
-                "similarity_score": c["similarity_score"],
-                "text_preview": (c["text"][:200] + "...") if len(c["text"]) > 200 else c["text"],
-            }
-            for c in chunks
-        ]
-
         avg_sim = sum(c["similarity_score"] for c in chunks) / len(chunks)
         confidence = "high" if avg_sim > 0.8 else "medium" if avg_sim > 0.6 else "low"
 
         return ChatResponse(
             answer=answer.strip(),
-            sources=sources,
+            sources=_sources(chunks),
             confidence=confidence,
             chunks_retrieved=len(chunks),
             average_similarity=avg_sim,
@@ -122,9 +127,50 @@ async def chat(payload: ChatRequest) -> ChatResponse:
 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
+    except ModelNotFoundError as e:
+        logger.warning("LLM model not available", model=e.model_name, host=e.host, error=str(e))
+        raise HTTPException(status_code=503, detail=model_unavailable_detail(e)) from e
     except Exception as e:
         logger.error("Chat failed", question=question, error=str(e))
         raise HTTPException(status_code=500, detail=f"Error during chat: {str(e)}") from e
+
+
+def _stream_answer(tokens: Iterator[str], complete: Callable[[], str]) -> Generator[str, None, None]:
+    """Yield token events, or one answer event when the provider cannot stream."""
+    try:
+        for token in tokens:
+            yield _format_sse({"type": "token", "content": token})
+    except NotImplementedError:
+        yield _format_sse({"type": "answer", "content": complete()})
+
+
+def _stream_chat_events(
+    question: str,
+    history: list[dict],
+    top_k: int,
+    similarity_threshold: float,
+    direct: bool,
+) -> Generator[str, None, None]:
+    """Yield the source and answer events of a chat response."""
+    if direct:
+        yield _format_sse({"type": "sources", "sources": [], "chunks_retrieved": 0, "direct": True})
+        yield from _stream_answer(
+            orchestrator.generate_direct_stream(question, history),
+            lambda: orchestrator.generate_direct(question, history),
+        )
+        return
+
+    chunks = orchestrator.retrieve_relevant_chunks(question, top_k=top_k, similarity_threshold=similarity_threshold)
+    if not chunks:
+        yield _format_sse({"type": "answer", "content": "I couldn't find relevant information to answer your question."})
+        yield _format_sse({"type": "sources", "sources": [], "chunks_retrieved": 0})
+        return
+
+    yield _format_sse({"type": "sources", "sources": _sources(chunks), "chunks_retrieved": len(chunks)})
+    yield from _stream_answer(
+        orchestrator.generate_answer_stream(question, chunks, conversation_history=history or None),
+        lambda: orchestrator.generate_answer(question, chunks, conversation_history=history or None),
+    )
 
 
 def _stream_chat_response(
@@ -135,53 +181,15 @@ def _stream_chat_response(
     *,
     direct: bool = False,
 ) -> Generator[str, None, None]:
-    """Yield SSE events for streaming chat response."""
+    """Yield SSE events for a streaming chat response; the last event is always ``done``."""
     llm_config = get_llm_config()
     logger.info("Chat stream started", question=question, backend=llm_config.backend_model_pair, direct=direct)
-
-    if direct:
-        yield _format_sse({"type": "sources", "sources": [], "chunks_retrieved": 0, "direct": True})
-        try:
-            prompt = question
-            if history:
-                history_text = "\n".join(f"{m.get('role', 'user')}: {m.get('content', '')}" for m in history[-4:])
-                prompt = f"Prior conversation:\n{history_text}\n\nUser: {question}\n\nAssistant:"
-            try:
-                for token in orchestrator.generate_answer_stream(question, []):
-                    yield _format_sse({"type": "token", "content": token})
-            except (NotImplementedError, ValueError):
-                answer = orchestrator._llm.generate(prompt)
-                yield _format_sse({"type": "answer", "content": answer})
-        except Exception as e:
-            logger.error("Direct stream failed", error=str(e))
-            yield _format_sse({"type": "answer", "content": f"Error: {e}"})
-        yield _format_sse({"type": "done"})
-        return
-
-    chunks = orchestrator.retrieve_relevant_chunks(question, top_k=top_k, similarity_threshold=similarity_threshold)
-    if not chunks:
-        yield _format_sse({"type": "answer", "content": "I couldn't find relevant information to answer your question."})
-        yield _format_sse({"type": "sources", "sources": [], "chunks_retrieved": 0})
-        yield _format_sse({"type": "done"})
-        return
-
-    sources = [
-        {
-            "document_name": c["document_name"],
-            "page_number": c.get("page_number", "unknown"),
-            "similarity_score": c["similarity_score"],
-            "text_preview": (c["text"][:200] + "...") if len(c["text"]) > 200 else c["text"],
-        }
-        for c in chunks
-    ]
-    yield _format_sse({"type": "sources", "sources": sources, "chunks_retrieved": len(chunks)})
-
     try:
-        for token in orchestrator.generate_answer_stream(question, chunks, conversation_history=history if history else None):
-            yield _format_sse({"type": "token", "content": token})
-    except NotImplementedError:
-        answer = orchestrator.generate_answer(question, chunks, conversation_history=history if history else None)
-        yield _format_sse({"type": "answer", "content": answer})
+        yield from _stream_chat_events(question, history, top_k, similarity_threshold, direct)
+    except Exception as e:
+        # The response status is already sent, so the failure has to be an event.
+        logger.error("Chat stream failed", question=question, error=str(e))
+        yield _format_sse({"type": "error", "content": f"Error during chat: {e}"})
     yield _format_sse({"type": "done"})
 
 

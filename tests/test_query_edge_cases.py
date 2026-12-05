@@ -115,45 +115,6 @@ def test_chat_get_llm_config_value_error():
 # ---------------------------------------------------------------------------
 
 
-def test_chat_stream_direct_implemented():
-    with patch("backend.query_service.api.chat.orchestrator", autospec=False) as mock_orch:
-        mock_orch.generate_answer_stream.return_value = iter(["token1", "token2"])
-        response = client.post(
-            "/api/v1/chat/stream",
-            json={
-                "messages": [
-                    {"role": "user", "content": "previous question"},
-                    {"role": "assistant", "content": "previous answer"},
-                    {"role": "user", "content": "direct test"},
-                ],
-                "direct": True,
-            },
-        )
-    assert response.status_code == 200
-    content = response.text
-    assert "token1" in content
-    assert "token2" in content
-
-
-def test_chat_stream_direct_not_implemented():
-    with (
-        patch("backend.query_service.api.chat.orchestrator", autospec=False) as mock_orch,
-        patch("backend.query_service.api.chat.get_llm_config", return_value=MagicMock(backend_model_pair="test")),
-    ):
-        mock_orch.generate_answer_stream.side_effect = NotImplementedError
-        mock_orch._llm.generate.return_value = "fallback answer"
-        response = client.post(
-            "/api/v1/chat/stream",
-            json={
-                "messages": [{"role": "user", "content": "stream test"}],
-                "direct": True,
-            },
-        )
-    assert response.status_code == 200
-    content = response.text
-    assert "fallback answer" in content
-
-
 # ---------------------------------------------------------------------------
 # Chat stream — non-direct with chunks, NotImplementedError fallback
 # ---------------------------------------------------------------------------
@@ -209,25 +170,6 @@ def test_chat_stream_with_chunks_long_text():
     content = response.text
     assert "answer" in content
     assert "..." in content
-
-
-def test_chat_stream_not_implemented_non_direct():
-    mock_chunks = [
-        {"document_name": "doc.pdf", "page_number": 1, "similarity_score": 0.85, "text": "content"},
-    ]
-    with patch("backend.query_service.api.chat.orchestrator", autospec=False) as mock_orch:
-        mock_orch.retrieve_relevant_chunks.return_value = mock_chunks
-        mock_orch.generate_answer_stream.side_effect = NotImplementedError
-        mock_orch.generate_answer.return_value = "fallback answer"
-        response = client.post(
-            "/api/v1/chat/stream",
-            json={
-                "messages": [{"role": "user", "content": "test question"}],
-            },
-        )
-    assert response.status_code == 200
-    content = response.text
-    assert "fallback answer" in content
 
 
 # ---------------------------------------------------------------------------

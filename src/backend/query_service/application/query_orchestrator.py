@@ -266,6 +266,16 @@ class QueryOrchestrator(IQueryOrchestrator):
         prompt = self._prompt_builder.build_qa_prompt(question, context_chunks, conversation_history)
         yield from self._llm.generate_stream(prompt)
 
+    def generate_direct(self, question: str, conversation_history: list[dict[str, str]] | None = None) -> str:
+        """Answer from the language model alone, without retrieved context."""
+        return self._llm.generate(self._prompt_builder.build_direct_prompt(question, conversation_history)).strip()
+
+    def generate_direct_stream(
+        self, question: str, conversation_history: list[dict[str, str]] | None = None
+    ) -> Generator[str, None, None]:
+        """Stream an answer from the language model alone, without retrieved context."""
+        yield from self._llm.generate_stream(self._prompt_builder.build_direct_prompt(question, conversation_history))
+
     # --- Domain workflow with Conversation aggregate ---
 
     def process_in_conversation(

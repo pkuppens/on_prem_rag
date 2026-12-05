@@ -17,6 +17,7 @@ from backend.rag_pipeline.utils.logging import StructuredLogger
 from backend.stt.service import get_stt_service
 from backend.stt.transcriber import SUPPORTED_AUDIO_FORMATS
 
+from .errors import model_unavailable_detail
 from .metrics import get_metrics
 
 logger = StructuredLogger(__name__)
@@ -114,19 +115,7 @@ async def ask_question(payload: AskRequest) -> AskResponse:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except ModelNotFoundError as e:
         logger.warning("LLM model not available", model=e.model_name, host=e.host, error=str(e))
-        raise HTTPException(
-            status_code=503,
-            detail={
-                "error": "LLM model not available",
-                "model": e.model_name,
-                "remediation": [
-                    f"Pull the model: ollama pull {e.model_name}",
-                    "Or set OLLAMA_MODEL to an available model (e.g. llama3.2:1b)",
-                    "List available models: ollama list",
-                ],
-                "raw_error": e.raw_error[:200] if e.raw_error else None,
-            },
-        ) from e
+        raise HTTPException(status_code=503, detail=model_unavailable_detail(e)) from e
     except Exception as e:
         logger.error("Error during question answering", question=payload.question, error=str(e))
         raise HTTPException(status_code=500, detail=f"Error answering question: {str(e)}") from e
@@ -215,17 +204,7 @@ async def ask_voice(audio: UploadFile = File(..., description="Audio file (e.g. 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except ModelNotFoundError as e:
-        raise HTTPException(
-            status_code=503,
-            detail={
-                "error": "LLM model not available",
-                "model": e.model_name,
-                "remediation": [
-                    f"Pull the model: ollama pull {e.model_name}",
-                    "List available models: ollama list",
-                ],
-            },
-        ) from e
+        raise HTTPException(status_code=503, detail=model_unavailable_detail(e)) from e
     except Exception as e:
         logger.error("Voice ask failed", question=question[:80], error=str(e))
         raise HTTPException(status_code=500, detail=f"Error answering question: {str(e)}") from e

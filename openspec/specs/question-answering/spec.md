@@ -2,7 +2,8 @@
 
 ## Purpose
 
-Answers to a question about the ingested documents, with source references, at `POST /api/v1/qa` of the query service.
+Answers to a question about the ingested documents, with source references, at `POST /api/v1/qa` and in conversation at
+`/api/v1/chat` of the query service.
 Implements SR-002, SR-004 and SSR-QRY-001
 ([system requirements](../../../docs/requirements/SYSTEM_REQUIREMENTS.md#sr-002--question-answering-with-sources)).
 
@@ -83,3 +84,53 @@ A failure SHALL produce an `application/problem+json` body, never an answer.
 
 - **WHEN** one client sends more than 120 requests within a minute
 - **THEN** further requests get 429 with a `Retry-After` header, and other clients are still served
+
+### Requirement: Answer in conversation
+
+`POST /api/v1/chat` SHALL answer the last user message from retrieved chunks, taking the earlier messages into account,
+and SHALL return the same fields as a question.
+
+#### Scenario: Follow-up question
+
+- **WHEN** a client posts a conversation ending in a user message
+- **THEN** retrieval searches for that message and the language model also receives the earlier messages
+- **AND** the response holds the answer with its sources
+
+#### Scenario: Conversation without a question
+
+- **WHEN** there are no messages, the last one is not from the user, or it is blank
+- **THEN** the request is rejected and nothing is retrieved
+
+#### Scenario: Nothing relevant in conversation
+
+- **WHEN** nothing is retrieved
+- **THEN** the response is the fixed "no relevant information" answer and the language model is not called
+
+#### Scenario: Chat failure
+
+- **WHEN** retrieval or the language model fails, or the model is not installed
+- **THEN** the response is 500, or 503 with remediation for a missing model
+
+### Requirement: Streamed conversation
+
+`POST /api/v1/chat/stream` SHALL send server-sent events: the sources, then the answer as it is generated, then `done`.
+
+#### Scenario: Streamed answer with sources
+
+- **WHEN** a client posts a conversation to the stream route
+- **THEN** it receives a `sources` event, one `token` event per generated piece and a final `done`
+
+#### Scenario: Provider without streaming
+
+- **WHEN** the provider cannot stream
+- **THEN** the whole answer arrives in one `answer` event
+
+#### Scenario: Direct mode
+
+- **WHEN** `direct` is true
+- **THEN** nothing is retrieved, the language model receives the message with the recent conversation, and its pieces are streamed
+
+#### Scenario: Failure during a stream
+
+- **WHEN** retrieval or generation fails after the stream has started
+- **THEN** an `error` event names the failure and `done` still follows

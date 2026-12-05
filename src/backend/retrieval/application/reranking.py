@@ -43,26 +43,13 @@ class CrossEncoderReranker:
         indexed = [(float(scores[i]), candidates[i]) for i in range(len(candidates))]
         indexed.sort(key=lambda x: -x[0])
 
-        # Normalize scores to [0, 1]
-        if indexed:
-            min_s, max_s = (
-                min(s[0] for s in indexed),
-                max(s[0] for s in indexed),
-            )
-            norm = (max_s - min_s) or 1.0
-        else:
-            norm = 1.0
+        # Scale to [0, 1] across the candidates; equally relevant candidates (or a single one) all count as best.
+        high, low = indexed[0][0], indexed[-1][0]
 
         results = []
         for raw_score, item in indexed[:top_k]:
             copy = dict(item)
-            copy["similarity_score"] = min(
-                1.0,
-                max(
-                    0.0,
-                    (raw_score - min_s) / norm if norm else 0.0,
-                ),
-            )
+            copy["similarity_score"] = (raw_score - low) / (high - low) if high > low else 1.0
             results.append(copy)
 
         return results

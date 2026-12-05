@@ -28,7 +28,7 @@ drop a row when it triages the code.
 |---|---|---|
 | [health-readiness](specs/health-readiness/spec.md) | SR-008, SSR-API-002 | #272 (pilot) |
 | [question-answering](specs/question-answering/spec.md) | SR-002, SR-004, SSR-QRY-001 | #265 |
-| `retrieval` | SR-003, SSR-VEC-001, SSR-QRY-002 | #265 |
+| [retrieval](specs/retrieval/spec.md) | SR-003, SSR-VEC-001, SSR-QRY-002 | #265 |
 | [document-ingestion](specs/document-ingestion/spec.md) | SR-001, SR-005, SSR-DOC-001 | #266 |
 | [authentication](specs/authentication/spec.md) | SR-007, SSR-AUTH-001 | #264 |
 | `access-control` | SR-011, SSR-SEC-001 | #264 |

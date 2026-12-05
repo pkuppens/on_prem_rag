@@ -22,7 +22,8 @@ curl -X POST -H "Content-Type: application/json" \
   http://localhost:9180/api/v1/documents/ingest-from-url
 ```
 
-Supported formats: PDF, TXT, MD, DOCX, CSV, JSON. See API docs for limits.
+Supported formats: PDF, TXT, MD, DOCX, CSV, JSON. See API docs for limits. Only public addresses are fetched; list internal
+hosts that are allowed in `INGEST_URL_ALLOWED_PRIVATE_HOSTS`.
 
 ### Via CLI (direct processing)
 

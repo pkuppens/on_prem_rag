@@ -106,6 +106,26 @@ page it came from.
 - **WHEN** a file cannot be read, or embedding any of its chunks fails
 - **THEN** progress -1 is reported for the file and none of its chunks are stored
 
+### Requirement: URL ingestion stays outside the server's network
+
+Ingestion from a URL SHALL fetch only http(s) addresses that are public, unless the host is allowed explicitly with
+`INGEST_URL_ALLOWED_PRIVATE_HOSTS`.
+
+#### Scenario: Internal address
+
+- **WHEN** the URL, or a redirect from it, points to a loopback, link-local or private address
+- **THEN** the response is 400 and the address is not requested
+
+#### Scenario: Allowed internal host
+
+- **WHEN** the host is listed as allowed
+- **THEN** the document is downloaded
+
+#### Scenario: Checked address
+
+- **WHEN** a public URL is downloaded
+- **THEN** the request goes to the address that was checked, under the original host name
+
 ### Requirement: Stored documents are managed
 
 A client SHALL be able to list, fetch and delete stored documents.

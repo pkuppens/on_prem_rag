@@ -14,6 +14,13 @@ from fastapi.testclient import TestClient
 from backend.query_service.api.app import app
 
 
+@pytest.fixture(autouse=True)
+def public_host():
+    """Every host name resolves to a public address, without a name lookup."""
+    with patch("backend.ingestion.infrastructure.url_fetch.resolve_host", return_value=["93.184.215.14"]):
+        yield
+
+
 @pytest.fixture
 def tmp_upload_dir(tmp_path):
     """Provide a temporary upload directory and monkeypatch documents module."""

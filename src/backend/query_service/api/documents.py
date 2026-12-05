@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, HttpUrl
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from backend.ingestion.application.file_upload_service import is_plain_filename
+from backend.ingestion.infrastructure.url_fetch import BlockedUrlError, get_public_url
 from backend.ingestion.infrastructure.vector_store import get_vector_store_write
 from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, RAGParams, get_param_set
 from backend.rag_pipeline.models.document_models import ProcessingStatus, UploadResponse
@@ -90,8 +91,8 @@ async def upload_document_from_url(payload: DocumentFromUrlRequest, background_t
         ext = ".pdf"
 
     try:
-        async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
-            response = await client.get(url_str)
+        async with httpx.AsyncClient(timeout=60.0, follow_redirects=False) as client:
+            response = await get_public_url(client, url_str)
             response.raise_for_status()
             content = response.content
             if len(content) > 50 * 1024 * 1024:
@@ -106,7 +107,7 @@ async def upload_document_from_url(payload: DocumentFromUrlRequest, background_t
                 filename = path_from_url.name or f"document{ext}"
 
             filename = re.sub(r'[<>:"/\\|?*]', "_", filename)
-            if not filename:
+            if not is_plain_filename(filename):
                 filename = f"document{ext}"
 
             file_path = uploaded_files_dir / filename
@@ -122,10 +123,13 @@ async def upload_document_from_url(payload: DocumentFromUrlRequest, background_t
             "processing": "started",
         }
 
+    except BlockedUrlError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except httpx.HTTPStatusError as e:
-        raise HTTPException(status_code=502, detail=f"Failed to download: {e.response.status_code} - {str(e)}") from e
+        raise HTTPException(status_code=502, detail=f"Failed to download: the server answered {e.response.status_code}") from e
     except httpx.RequestError as e:
-        raise HTTPException(status_code=502, detail=f"Download request failed: {str(e)}") from e
+        logger.warning("Download request failed", url=url_str, error=str(e))
+        raise HTTPException(status_code=502, detail="Download request failed: the address could not be reached") from e
 
 
 async def sync_upload_single_file(file: UploadFile, background_tasks: BackgroundTasks, params_name: str) -> JSONResponse:

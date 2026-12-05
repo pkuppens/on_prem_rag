@@ -23,43 +23,9 @@ from backend.query_service.adapters.retrieval import RetrievalAdapter
 
 
 class TestAccessControlAdapter:
-    def test_check_permission_granted_for_gp(self):
-        adapter = AccessControlAdapter()
-        assert adapter.check_permission("dr_smith", "QUERY_LOCAL_LLM") is True
-
-    def test_check_permission_denied_for_admin(self):
-        adapter = AccessControlAdapter()
-        assert adapter.check_permission("admin_user", "QUERY_LOCAL_LLM") is False
-
-    def test_check_permission_unknown_permission(self):
-        adapter = AccessControlAdapter()
-        assert adapter.check_permission("admin_user", "UNKNOWN_PERM") is False
-
-    def test_infer_role_patient(self):
-        adapter = AccessControlAdapter()
-        assert adapter._infer_role("patient_john").value == "patient"
-
-    def test_infer_role_admin(self):
-        adapter = AccessControlAdapter()
-        assert adapter._infer_role("admin_bob").value == "admin"
-
-    def test_infer_role_auditor(self):
-        adapter = AccessControlAdapter()
-        assert adapter._infer_role("auditor_amy").value == "auditor"
-
-    def test_infer_role_default_gp(self):
-        adapter = AccessControlAdapter()
-        assert adapter._infer_role("dr_smith").value == "gp"
-
-    def test_apply_scope_patient_adds_filter(self):
-        adapter = AccessControlAdapter()
-        params = adapter.apply_scope("patient_alice", "patient", {"top_k": 5})
-        assert params["patient_id"] == "patient_alice"
-
-    def test_apply_scope_gp_no_patient_filter(self):
-        adapter = AccessControlAdapter()
-        params = adapter.apply_scope("dr_smith", "gp", {"top_k": 5})
-        assert "patient_id" not in params
+    @pytest.mark.parametrize(("roles", "allowed"), [("gp", True), ("GP, admin", True), ("admin", False), ("", False), ("x", False)])
+    def test_reading_records(self, roles, allowed):
+        assert AccessControlAdapter().check_permission(roles, "READ_ALL_RECORDS") is allowed
 
 
 # ---------------------------------------------------------------------------

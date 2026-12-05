@@ -47,6 +47,7 @@ def test_example(self):
 | `docker`             | Full Docker stack                           |
 | `guardrails_ci_skip` | PyTorch/guardrails; skip on some CI runners |
 | `ci_skip`            | Missing models or resources on CI           |
+| `requirement`        | Test verifies an OpenSpec scenario ([how](TEST_STRATEGY.md#requirement-traceability)) |
 
 ## Layout Convention
 

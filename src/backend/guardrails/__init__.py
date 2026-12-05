@@ -8,7 +8,6 @@ Features:
 - Input validation (topic filtering, jailbreak detection, PII screening)
 - Output validation (safety filtering, PII protection)
 - Custom actions for integration with existing security modules
-- FastAPI middleware for request/response filtering
 """
 
 from backend.guardrails.config_loader import (

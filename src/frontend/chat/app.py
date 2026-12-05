@@ -89,7 +89,7 @@ def _initialize_handlers() -> None:
 
 
 def _try_connect_backend_services(agent_handler, document_handler) -> None:
-    """Try to connect to backend services (orchestrator, document processor)."""
+    """Try to connect to backend services (orchestrator)."""
     try:
         # Try to import and connect to the orchestrator
         from backend.rag_pipeline.agents.orchestrator import create_medical_orchestrator
@@ -101,18 +101,6 @@ def _try_connect_backend_services(agent_handler, document_handler) -> None:
         logger.warning("CrewAI orchestrator not available - using fallback responses")
     except Exception as e:
         logger.warning(f"Could not connect to orchestrator: {e}")
-
-    try:
-        # Try to connect to guardrails
-        from backend.rag_pipeline.guardrails import get_guardrails
-
-        guardrails = get_guardrails()
-        agent_handler.set_guardrails(guardrails)
-        logger.info("Connected to NeMo Guardrails")
-    except ImportError:
-        logger.info("NeMo Guardrails not configured")
-    except Exception as e:
-        logger.warning(f"Could not connect to guardrails: {e}")
 
 
 @cl.on_chat_start

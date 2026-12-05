@@ -25,9 +25,12 @@ logger = StructuredLogger(__name__)
 
 
 def _tokenize(text: str) -> list[str]:
-    """Tokenize text for BM25: lowercase, split on non-alphanumeric, filter empty."""
-    text_lower = text.lower().strip()
-    tokens = re.split(r"[^a-z0-9]+", text_lower)
+    """Tokenize text for BM25: lowercase words and numbers, accented letters included.
+
+    >>> _tokenize("Patiënt: 400 mg, ICD-10_A")
+    ['patiënt', '400', 'mg', 'icd', '10', 'a']
+    """
+    tokens = re.split(r"[\W_]+", text.lower())
     return [t for t in tokens if len(t) > 0]
 
 
@@ -56,6 +59,7 @@ class BM25Store:
         self._corpus_ids: list[str] = []
         self._corpus_documents: list[str] = []
         self._corpus_metadatas: list[dict[str, Any]] = []
+        self._corpus_tokens: list[set[str]] = []
 
     def _get_vector_store(self) -> IVectorStoreRead:
         """Lazy-init vector store reader from config if not injected."""
@@ -83,6 +87,7 @@ class BM25Store:
 
         tokenized = [_tokenize(doc or "") for doc in documents]
         self._bm25 = BM25Okapi(tokenized)
+        self._corpus_tokens = [set(tokens) for tokens in tokenized]
         self._corpus_ids = ids
         self._corpus_documents = [doc or "" for doc in documents]
         self._corpus_metadatas = metadatas
@@ -101,7 +106,8 @@ class BM25Store:
         Returns:
             List of dicts with keys: text, similarity_score, document_id,
             document_name, chunk_index, record_id, page_number.
-            similarity_score is BM25 score normalized to [0, 1] via min-max.
+            Only chunks sharing a word with the query are returned. similarity_score is the BM25
+            score relative to the best match, in [0, 1].
         """
         if self._bm25 is None:
             self._build_index()
@@ -114,20 +120,21 @@ class BM25Store:
             return []
 
         scores = self._bm25.get_scores(tokens)
-        indices = scores.argsort()[::-1][:top_k]
+        wanted = set(tokens)
+        matching = [int(i) for i in scores.argsort()[::-1] if wanted & self._corpus_tokens[int(i)]]
+        indices = matching[:top_k]
+        if not indices:
+            return []
 
-        selected_scores = scores[indices]
-        min_s, max_s = float(selected_scores.min()), float(selected_scores.max())
-        norm = (max_s - min_s) or 1.0
+        # BM25 scores are not positive for words found in most chunks; without a positive best all matches count as equal.
+        best = float(scores[indices[0]])
 
         results: list[dict[str, Any]] = []
-        for j, i in enumerate(indices):
-            i = int(i)
+        for i in indices:
             meta = self._corpus_metadatas[i] if i < len(self._corpus_metadatas) else {}
             doc_text = self._corpus_documents[i] if i < len(self._corpus_documents) else meta.get("text", "")
 
-            raw = float(scores[i])
-            norm_score = (raw - min_s) / norm if norm else 0.0
+            norm_score = float(scores[i]) / best if best > 0 else 1.0
 
             results.append(
                 {

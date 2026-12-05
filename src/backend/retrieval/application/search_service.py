@@ -94,6 +94,7 @@ def create_retrieval_service(
         model_name=model_name,
         persist_dir=persist_dir,
         rerank_candidates=rerank_candidates,
+        embedding_provider=embedding_provider,
     )
 
 
@@ -129,7 +130,9 @@ class RetrievalService:
         model_name: str = "",
         persist_dir: str = "",
         rerank_candidates: int = 100,
+        embedding_provider: EmbeddingProvider | None = None,
     ) -> None:
+        self.embedding_provider = embedding_provider
         self.strategy = strategy.lower()
         self.dense = dense
         self.hybrid = hybrid
@@ -147,7 +150,8 @@ class RetrievalService:
         similarity_threshold: float = 0.0,
     ) -> list[dict[str, Any]]:
         """Retrieve chunks using configured strategy, optionally re-rank and MMR."""
-        fetch_k = self.rerank_candidates if self.reranker else top_k
+        # Re-ordering needs more candidates than are returned, or it can only shuffle the same chunks.
+        fetch_k = max(self.rerank_candidates, top_k) if self.reranker or self.use_mmr else top_k
 
         if self.strategy == "dense" and self.dense:
             candidates = self.dense.retrieve(query, top_k=fetch_k)
@@ -161,23 +165,15 @@ class RetrievalService:
             return []
 
         if self.reranker and candidates:
-            candidates = self.reranker.rerank(query, candidates, top_k=top_k)
+            keep = len(candidates) if self.use_mmr else top_k
+            candidates = self.reranker.rerank(query, candidates, top_k=keep)
 
         if self.use_mmr and candidates:
-            from backend.rag_pipeline.utils.embedding_model_utils import (
-                get_embedding_model,
-            )
-
-            embed_model = get_embedding_model(self.model_name)
-            query_emb = embed_model.get_text_embedding(query)
-
-            def emb_fn(text: str) -> list[float]:
-                return embed_model.get_text_embedding(text)
-
+            embedder = self.embedding_provider or _create_default_embedding_provider(self.model_name)
             candidates = mmr_rerank(
                 candidates,
-                query_emb,
-                emb_fn,
+                embedder.get_text_embedding(query),
+                embedder.get_text_embedding,
                 self.mmr_lambda,
                 top_k,
             )

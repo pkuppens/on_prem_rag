@@ -71,21 +71,23 @@ class ChromaVectorStoreReadAdapter(IVectorStoreRead):
         Returns dicts with keys: text, similarity_score, document_id,
         document_name, chunk_index, record_id, page_number, page_label.
         """
-        ids, distances = self.query(embedding, top_k)
-        if not ids:
-            return []
-
-        results = self._collection.get(ids=ids, include=["documents", "metadatas"])
+        # One query for ids, text and metadata: a separate get(ids=...) does not keep the order of the ids.
+        results = self._collection.query(
+            query_embeddings=[embedding],
+            n_results=top_k,
+            include=["documents", "metadatas", "distances"],
+        )
+        ids = results["ids"][0] if results["ids"] else []
 
         formatted: list[dict[str, Any]] = []
         for i, doc_id in enumerate(ids):
-            metadata = results["metadatas"][i] if results["metadatas"] and i < len(results["metadatas"]) else {}
-            document_text = results["documents"][i] if results["documents"] and i < len(results["documents"]) else ""
+            metadata = results["metadatas"][0][i] or {}
+            document_text = results["documents"][0][i] or ""
 
             formatted.append(
                 {
                     "text": document_text,
-                    "similarity_score": 1 - distances[i],  # Convert distance to similarity
+                    "similarity_score": 1 - results["distances"][0][i],  # Convert distance to similarity
                     "document_id": metadata.get("document_id", "unknown"),
                     "document_name": metadata.get("document_name", "unknown"),
                     "chunk_index": metadata.get("chunk_index", "unknown"),

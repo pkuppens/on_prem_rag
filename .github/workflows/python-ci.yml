@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 1
+          fetch-depth: 0  # diff-cover compares with the target branch
       - name: Set up Python and uv with caching
         uses: astral-sh/setup-uv@v7
         with:
@@ -119,6 +119,9 @@ jobs:
       - name: Check per-package coverage floors
         # Ratchet per area (coverage_floors.toml) so weak packages cannot hide behind the total
         run: uv run python .claude/skills/test-coverage/coverage_tool.py --json coverage.json floors
+      - name: Check coverage of changed lines
+        if: github.event_name == 'pull_request'
+        run: uv run diff-cover coverage.xml --compare-branch=origin/${{ github.base_ref }} --fail-under=80
       - name: Add requirement traceability to job summary
         # Lists scenarios of openspec/specs without tests; fails on a marker that matches no scenario
         run: uv run python scripts/requirement_trace.py >> $GITHUB_STEP_SUMMARY

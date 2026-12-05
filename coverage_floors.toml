@@ -13,7 +13,7 @@
 [packages]
 access_control = 86
 audit_trail = 89
-auth_service = 60
+auth_service = 90
 data_analysis = 79
 evaluation = 80
 guardrails = 85

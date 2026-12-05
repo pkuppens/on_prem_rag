@@ -208,4 +208,3 @@ Provider-specific API keys (LiteLLM reads these):
 
 - [src/backend/rag_pipeline/config/llm_config.py](../../src/backend/rag_pipeline/config/llm_config.py) - LLM_BACKEND/LLM_MODEL config resolution
 - [src/backend/rag_pipeline/core/llm_providers.py](../../src/backend/rag_pipeline/core/llm_providers.py) - Provider abstraction, LiteLLM integration, factory
-- [src/rag_pipeline/core/db_query.py](../../src/rag_pipeline/core/db_query.py) - Placeholder NL2SQL pipeline used for database queries

@@ -13,7 +13,7 @@ import time
 import pytest
 
 from backend.memory.config import SessionMemoryConfig
-from backend.memory.session_store import InMemorySessionStore, SessionEntry, SessionStore
+from backend.memory.infrastructure.session_store import InMemorySessionStore, SessionEntry, SessionStore
 
 
 class TestSessionEntry:

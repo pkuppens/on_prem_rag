@@ -37,7 +37,7 @@ from backend.memory import (
     get_memory_manager,
     reset_memory_manager,
 )
-from backend.memory.vector_memory import DefaultEmbeddingFunction
+from backend.memory.infrastructure.vector_memory import DefaultEmbeddingFunction
 
 
 class TestMemoryModuleExports:

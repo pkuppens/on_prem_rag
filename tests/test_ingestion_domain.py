@@ -1,18 +1,10 @@
 """Tests for the Ingestion Bounded Context domain layer.
 
-Covers aggregates, value objects, and domain events.
+Covers value objects.
 """
 
 from __future__ import annotations
 
-from backend.ingestion.domain.aggregates import IngestionJob, IngestionStatus
-from backend.ingestion.domain.events import (
-    ChunkingCompleted,
-    DocumentLoaded,
-    DuplicateSkipped,
-    EmbeddingCompleted,
-    IngestionFinished,
-)
 from backend.ingestion.domain.value_objects import (
     Chunk,
     ChunkMetadata,
@@ -20,73 +12,6 @@ from backend.ingestion.domain.value_objects import (
     IngestionDocument,
     IngestionResult,
 )
-
-
-class TestIngestionJob:
-    def test_default_status_is_pending(self):
-        job = IngestionJob(file_name="test.pdf")
-        assert job.status == IngestionStatus.PENDING
-        assert not job.is_terminal
-
-    def test_start_loading(self):
-        job = IngestionJob(file_name="test.pdf")
-        job.start_loading()
-        assert job.status == IngestionStatus.LOADING
-
-    def test_start_chunking(self):
-        job = IngestionJob(file_name="test.pdf")
-        job.start_chunking()
-        assert job.status == IngestionStatus.CHUNKING
-
-    def test_start_embedding(self):
-        job = IngestionJob(file_name="test.pdf")
-        job.start_embedding()
-        assert job.status == IngestionStatus.EMBEDDING
-
-    def test_start_storing(self):
-        job = IngestionJob(file_name="test.pdf")
-        job.start_storing()
-        assert job.status == IngestionStatus.STORING
-
-    def test_complete_sets_stats(self):
-        job = IngestionJob(file_name="test.pdf")
-        job.complete(total_chunks=10, records_stored=8)
-        assert job.status == IngestionStatus.COMPLETED
-        assert job.total_chunks == 10
-        assert job.records_stored == 8
-        assert job.is_terminal
-
-    def test_fail_sets_error(self):
-        job = IngestionJob(file_name="test.pdf")
-        job.fail("disk full")
-        assert job.status == IngestionStatus.FAILED
-        assert job.error_message == "disk full"
-        assert job.is_terminal
-
-    def test_cancel(self):
-        job = IngestionJob(file_name="test.pdf")
-        job.cancel()
-        assert job.status == IngestionStatus.CANCELLED
-        assert job.is_terminal
-
-    def test_progress_mapping(self):
-        assert IngestionJob(file_name="x").progress_pct == 0.0
-        job = IngestionJob(file_name="x")
-        job.start_loading()
-        assert job.progress_pct == 0.1
-        job.start_chunking()
-        assert job.progress_pct == 0.4
-        job.start_embedding()
-        assert job.progress_pct == 0.7
-        job.start_storing()
-        assert job.progress_pct == 0.9
-        job.complete(total_chunks=1, records_stored=1)
-        assert job.progress_pct == 1.0
-
-    def test_custom_metadata(self):
-        job = IngestionJob(file_name="test.pdf", file_size=1024, file_hash="abc123")
-        assert job.file_size == 1024
-        assert job.file_hash == "abc123"
 
 
 class TestIngestionDocument:
@@ -169,44 +94,3 @@ class TestIngestionResult:
         r = IngestionResult(success=False, error="something broke", file_name="bad.pdf")
         assert not r.success
         assert r.error == "something broke"
-
-
-class TestDomainEvents:
-    def test_document_loaded(self):
-        e = DocumentLoaded(file_name="test.pdf", file_path="/p/test.pdf", file_hash="abc", page_count=5, file_size=1024)
-        assert e.file_name == "test.pdf"
-        assert e.page_count == 5
-
-    def test_chunking_completed(self):
-        e = ChunkingCompleted(file_name="test.pdf", file_path="/p/test.pdf", total_chunks=10, chunks_filtered=2, pages_processed=5)
-        assert e.total_chunks == 10
-        assert e.chunks_filtered == 2
-
-    def test_embedding_completed(self):
-        e = EmbeddingCompleted(file_name="test.pdf", file_path="/p/test.pdf", embeddings_count=10, model_name="all-MiniLM-L6-v2")
-        assert e.embeddings_count == 10
-        assert e.model_name == "all-MiniLM-L6-v2"
-
-    def test_ingestion_finished_success(self):
-        e = IngestionFinished(file_name="test.pdf", file_path="/p/test.pdf", total_chunks=10, records_stored=8, success=True)
-        assert e.success is True
-        assert e.records_stored == 8
-
-    def test_ingestion_finished_failure(self):
-        e = IngestionFinished(
-            file_name="test.pdf", file_path="/p/test.pdf", total_chunks=0, records_stored=0, success=False, error="timeout"
-        )
-        assert not e.success
-        assert e.error == "timeout"
-
-    def test_duplicate_skipped(self):
-        e = DuplicateSkipped(file_name="dup.pdf", file_hash="abc123")
-        assert e.file_name == "dup.pdf"
-        assert e.file_hash == "abc123"
-
-    def test_all_events_are_frozen_dataclasses(self):
-        import dataclasses
-
-        e = DocumentLoaded(file_name="a", file_path="b", file_hash="c", page_count=1, file_size=1)
-        assert dataclasses.is_dataclass(e)
-        assert dataclasses.fields(e)

@@ -44,7 +44,6 @@ uv run mcp-calendar-server
 
 - **backend/rag_pipeline/** — Core RAG: `api/`, `core/`, `services/`, `models/`, `config/`, `agents/`, `evaluation/`
 - **backend/auth_service/** — OAuth2/JWT authentication microservice
-- **backend/security/** — Security utilities and validation
 - **backend/access_control/** — Role-based access control
 - **backend/audit_trail/** — Audit logging
 - **backend/guardrails/** — NeMo Guardrails LLM safety

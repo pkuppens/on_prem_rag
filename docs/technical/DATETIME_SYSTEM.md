@@ -299,7 +299,6 @@ Potential improvements for future versions:
 
 - [src/backend/datetime_utils.py](src/backend/datetime_utils.py) - Main implementation
 - [tests/test_datetime_utils.py](tests/test_datetime_utils.py) - Comprehensive test suite
-- [src/backend/session_detection.py](src/backend/session_detection.py) - Updated to use unified system
 - [docs/project/hours/scripts/](docs/project/hours/scripts/) - Scripts updated to use unified system
 
 ## References

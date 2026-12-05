@@ -62,7 +62,6 @@ subdomains map to the bounded contexts used throughout the repository:
 - **Embeddings** – generates vectors via sentence transformers
 - **VectorStoreManager** – stores and retrieves embeddings
 - **LLMProviderFactory** – creates provider instances
-- **SecurityManager** – JWT handling and role enforcement
 - **Web API** – FastAPI endpoints and streaming responses
 - **MCPAdapter** – converts internal data structures to MCP envelopes
 - **Frontend** – React components for upload and Q&A
@@ -91,5 +90,4 @@ subdomains map to the bounded contexts used throughout the repository:
 - [src/backend/rag_pipeline/file_ingestion.py](src/backend/rag_pipeline/file_ingestion.py) – High‑level file processing API
 - [src/backend/rag_pipeline/core/vector_store.py](src/backend/rag_pipeline/core/vector_store.py) – ChromaDB integration
 - [src/backend/rag_pipeline/core/embeddings.py](src/backend/rag_pipeline/core/embeddings.py) – Embedding generation
-- [src/backend/security/security_manager.py](src/backend/security/security_manager.py) – JWT utilities
 - [src/backend/mcp/mcp_adapter.py](src/backend/mcp/mcp_adapter.py) – MCP envelope utilities *(planned)*

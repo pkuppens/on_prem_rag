@@ -3,7 +3,7 @@ import pytest
 pytest.importorskip("sqlalchemy")
 """Tests for metadata store."""
 
-from rag_pipeline.core.metadata_store import MetadataStore
+from backend.ingestion.infrastructure.metadata_store import MetadataStore
 
 
 class TestMetadataStore:

@@ -20,7 +20,7 @@ The RAG pipeline returns **sources** with every answer. Each source includes:
 - **similarity_score:** Retrieval relevance
 - **text_preview:** Snippet of the cited passage
 
-**Implementation:** `src/backend/rag_pipeline/core/qa_system.py` — `ask()` returns `sources` derived from retrieved chunk metadata (document_name, page_number).
+**Implementation:** `src/backend/query_service/application/query_orchestrator.py` — `ask_question()` returns `sources` derived from retrieved chunk metadata (document_name, page_number).
 
 Clinicians can trace each answer back to the original guideline, section, and page.
 

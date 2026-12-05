@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from backend.memory.config import EntityMemoryConfig
-from backend.memory.entity_store import EntityStore
+from backend.memory.infrastructure.entity_store import EntityStore
 
 
 class TestEntityStore:

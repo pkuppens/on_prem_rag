@@ -111,7 +111,7 @@ The run id is printed to stderr; stdout and the `--output` files are unchanged.
 
 ## Code Files
 
-- [src/backend/rag_pipeline/evaluation/](src/backend/rag_pipeline/evaluation/) - Evaluation module
+- [src/backend/evaluation/](../../src/backend/evaluation/) - Evaluation module
 - [tests/fixtures/healthcare_benchmark.json](tests/fixtures/healthcare_benchmark.json) - Healthcare benchmark dataset
 - [tests/test_evaluation_metrics.py](tests/test_evaluation_metrics.py) - Metric unit tests
 - [tests/test_evaluation_dataset.py](tests/test_evaluation_dataset.py) - Schema validation tests

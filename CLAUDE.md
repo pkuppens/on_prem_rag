@@ -42,7 +42,7 @@ uv run mcp-calendar-server
 
 ### Source Layout (`src/`)
 
-- **backend/rag_pipeline/** — Core RAG: `api/`, `core/`, `services/`, `models/`, `config/`, `agents/`, `evaluation/`
+- **backend/rag_pipeline/** — Core RAG: `api/`, `core/`, `services/`, `models/`, `config/`, `agents/`
 - **backend/auth_service/** — OAuth2/JWT authentication microservice
 - **backend/access_control/** — Role-based access control
 - **backend/audit_trail/** — Audit logging

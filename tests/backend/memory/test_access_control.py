@@ -10,14 +10,14 @@ Tests cover:
 
 import pytest
 
-from backend.memory.access_control import (
-    AccessLevel,
+from backend.memory.application.access_control import (
     AccessRequest,
     MemoryAccessControl,
     MemoryScope,
     RolePermissions,
 )
 from backend.memory.config import AccessControlConfig
+from backend.memory.domain.value_objects import AccessLevel
 
 
 class TestAccessLevel:

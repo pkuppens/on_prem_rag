@@ -10,6 +10,14 @@ This document describes **security-related components** that exist in the reposi
 - **Defense in depth:** Authentication, authorization, auditability, PII awareness, and LLM guardrails are separate concerns with dedicated modules.
 - **Documented behaviour:** Prefer linking to code and technical docs over marketing claims.
 
+## What is active on the query path
+
+**The query service does not require authentication, and does not apply access control, the audit trail, PII
+sanitisation or guardrails to requests.** Put authentication in front of it in any shared deployment. Active today: a
+request log line per HTTP request, rate limiting, and the `DATA_SOVEREIGNTY_MODE=strict` startup check. The modules below
+exist and are tested on their own; [ADR 0001](../adr/0001-security-controls-on-the-query-path.md) records what is
+connected and what is proposed.
+
 ## Component map
 
 | Area | Role | Code location |
@@ -25,12 +33,12 @@ This document describes **security-related components** that exist in the reposi
 
 - The **auth_service** exposes registration, login, session validation, and OAuth-related endpoints (see [AUTHENTICATION_AUTORISATION.md](../AUTHENTICATION_AUTORISATION.md)).
 - Login returns an opaque session token that the auth_service stores and validates itself; it is not a JWT.
-- **access_control** encodes role-based rules in code (see domain and value objects). Integrations with the FastAPI layer depend on how routes enforce permissions; treat route-level auth as part of your deployment review.
+- **access_control** encodes role-based rules in code (see domain and value objects). No route of the query service enforces them yet.
 
 ## Audit and guardrails
 
 - **audit_trail** defines audit log types and entities used when guardrails and monitoring record events.
-- **guardrails** loads NeMo-style configuration (`config.yml`, `rails.co`), exposes a guardrails manager, and applies input/output actions (including PII-related actions and security actions). Chainlit and other frontends may wire guardrails through callbacks (for example [src/frontend/chat/handlers/agent_callbacks.py](../../src/frontend/chat/handlers/agent_callbacks.py)).
+- **guardrails** loads NeMo-style configuration (`config.yml`, `rails.co`), exposes a guardrails manager, and defines input/output actions (including PII-related actions and security actions). No service or frontend attaches it to requests yet.
 
 ## Data lifecycle and erasure
 

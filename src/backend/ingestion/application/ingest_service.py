@@ -160,6 +160,9 @@ class IngestionService:
             progress_callback=_chunk_progress,
         )
 
+        # Pages without text give placeholder chunks. Drop them here, so chunks and embeddings stay paired.
+        chunks = [c for c in chunks if c.text.strip() and not c.is_empty]
+
         logger.info(
             "Chunking completed",
             filename=file_path.name,
@@ -203,11 +206,8 @@ class IngestionService:
             file_content_hash = metadata.get("file_hash", "")
             ids: list[str] = []
             metadatas_list: list[dict[str, Any]] = []
-            for i, chunk in enumerate(chunks):
-                if i >= len(embeddings):
-                    break
-                doc_id = chunk.document_id or f"chunk_{i}"
-                ids.append(doc_id)
+            for i, (chunk, _) in enumerate(zip(chunks, embeddings, strict=True)):
+                ids.append(chunk.document_id or f"chunk_{i}")
                 meta: dict[str, Any] = {
                     "text": chunk.text,
                     "document_name": chunk.document_name,
@@ -223,7 +223,7 @@ class IngestionService:
                 if emb_model:
                     meta["embedding_model"] = emb_model
                 metadatas_list.append(meta)
-            self.vector_store.add_embeddings(ids, embeddings[: len(ids)], metadatas_list)
+            self.vector_store.add_embeddings(ids, embeddings, metadatas_list)
             records_stored = len(ids)
         else:
             records_stored = 0

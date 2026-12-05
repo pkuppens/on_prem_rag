@@ -174,3 +174,58 @@ class TestAuditActions:
         )
         assert result["logged"] is True
         assert result["event_type"] == "pii_detected"
+
+
+class TestPiiAction:
+    """As a security officer I want personal data detected in guarded text, also without the privacy module."""
+
+    @pytest.mark.asyncio
+    async def test_nothing_to_check(self):
+        from backend.guardrails.actions.pii_action import check_pii_action
+
+        assert await check_pii_action() == {"contains_pii": False, "categories": [], "should_block": False}
+
+    @pytest.mark.asyncio
+    async def test_text_taken_from_the_conversation(self):
+        from backend.guardrails.actions.pii_action import check_pii_action
+
+        result = await check_pii_action(context={"user_message": "Mail me at jan.jansen@example.com"})
+
+        assert result["contains_pii"] and result["categories"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("text", "categories", "block"),
+        [
+            ("Mail jan@example.com, 1234 AB", ["email", "postal_code"], False),
+            ("BSN 123456782", ["bsn"], True),
+            ("No details here", [], False),
+        ],
+    )
+    async def test_fallback_patterns(self, monkeypatch, text, categories, block):
+        from backend.guardrails.actions import pii_action
+
+        monkeypatch.setattr(pii_action, "PII_GUARD_AVAILABLE", False)
+
+        result = await pii_action.check_pii_action(text)
+
+        assert (result["categories"], result["should_block"], result["contains_pii"]) == (categories, block, bool(categories))
+
+
+class TestBlockedTerms:
+    """As an administrator I want listed terms caught, wherever the text comes from."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("kwargs", "found"),
+        [
+            ({"text": "The SECRET plan", "blocked_terms": ["secret"]}, True),
+            ({"context": {"bot_message": "the secret plan"}, "blocked_terms": ["secret"]}, True),
+            ({"text": "nothing", "blocked_terms": ["secret"]}, False),
+            ({}, False),
+        ],
+    )
+    async def test_blocked_terms(self, kwargs, found):
+        from backend.guardrails.actions.security_actions import check_blocked_terms_action
+
+        assert await check_blocked_terms_action(**kwargs) is found

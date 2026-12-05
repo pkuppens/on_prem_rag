@@ -84,7 +84,16 @@ class BM25SparseRetriever(SparseRetriever):
 def _reciprocal_rank_fusion(ranked_lists: list[list[dict[str, Any]]], k: int = 60) -> list[dict[str, Any]]:
     """Merge ranked lists using Reciprocal Rank Fusion (RRF).
 
-    RRF score = sum(1 / (k + rank)) for each occurrence across lists.
+    RRF score = sum(1 / (k + rank)) for each occurrence across lists. The scores are scaled to 0..1.
+
+    A record found in both lists ranks above records found in one:
+
+    >>> dense = [{"record_id": "a"}, {"record_id": "b"}]
+    >>> sparse = [{"record_id": "b"}, {"record_id": "c"}]
+    >>> [(r["record_id"], round(r["similarity_score"], 2)) for r in _reciprocal_rank_fusion([dense, sparse])]
+    [('b', 1.0), ('a', 0.02), ('c', 0.0)]
+    >>> _reciprocal_rank_fusion([[{"record_id": "a"}]])[0]["similarity_score"]
+    1.0
     """
     rrf_scores: dict[str, tuple[float, dict[str, Any]]] = {}
 
@@ -148,7 +157,15 @@ class HybridRetriever:
 
 
 def _cosine_similarity(a: list[float], b: list[float]) -> float:
-    """Compute cosine similarity between two vectors."""
+    """Compute cosine similarity between two vectors; 0.0 when it is undefined.
+
+    >>> _cosine_similarity([1.0, 0.0], [2.0, 0.0])
+    1.0
+    >>> _cosine_similarity([1.0, 0.0], [0.0, 1.0])
+    0.0
+    >>> _cosine_similarity([0.0, 0.0], [1.0, 1.0]), _cosine_similarity([1.0], [1.0, 2.0])
+    (0.0, 0.0)
+    """
     if not a or not b or len(a) != len(b):
         return 0.0
     dot = sum(x * y for x, y in zip(a, b, strict=True))

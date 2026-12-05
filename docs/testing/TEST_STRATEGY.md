@@ -56,6 +56,20 @@ uv run python scripts/requirement_trace.py   # scenarios per capability, and tho
 The report is added to the CI unit job summary. A scenario without a test is listed there. A marker that matches no
 scenario fails the report and the unit tests, so renaming a scenario means updating its tests.
 
+## Doctests
+
+Small internal logic can be tested next to the code. Only the modules listed in `DOCTEST_MODULES` in
+[tests/test_doctests.py](../../tests/test_doctests.py) are run; they run in the CI unit job like any other test.
+
+To add a module:
+
+1. Check that it is pure: its examples need no service, model, network or file system.
+2. Add `>>>` examples to the docstrings, showing behaviour a reader should know, including an edge case.
+3. Add the dotted module name to `DOCTEST_MODULES`.
+4. Run `uv run pytest tests/test_doctests.py`.
+
+A listed module without doctests fails the test, so removing the examples means removing the entry.
+
 ## Test Pyramid Policy
 
 ### Layers

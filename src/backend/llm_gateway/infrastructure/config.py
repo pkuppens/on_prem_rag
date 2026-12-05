@@ -127,7 +127,8 @@ def get_llm_config() -> LLMConfig:
 
 # Backends that route queries to external cloud services.
 # On-prem deployments must never use these in DATA_SOVEREIGNTY_MODE=strict.
-CLOUD_BACKENDS: frozenset[str] = frozenset({"openai", "anthropic", "azure", "gemini"})
+# huggingface has no configurable server address here, so LiteLLM sends it to the hosted Hugging Face API.
+CLOUD_BACKENDS: frozenset[str] = frozenset({"openai", "anthropic", "azure", "gemini", "huggingface"})
 
 
 def check_data_sovereignty() -> None:

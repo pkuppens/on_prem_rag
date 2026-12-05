@@ -3,6 +3,7 @@
 This module provides shared fixtures and configuration for all tests.
 """
 
+import contextlib
 import os
 import shutil
 import socket
@@ -83,27 +84,25 @@ def cleanup_upload_progress():
     progress_notifier._current_progress.clear()
 
 
+def _remove_files(folder: Path) -> None:
+    """Delete the files in a folder that parallel xdist workers share."""
+    for file in folder.glob("*"):
+        if file.is_file():
+            # Windows refuses to delete a file another worker holds open; that worker cleans it up itself.
+            with contextlib.suppress(PermissionError):
+                file.unlink(missing_ok=True)
+
+
 @pytest.fixture(autouse=True)
 def cleanup_uploaded_files():
     """Clean up uploaded files before and after each test."""
     from backend.shared.utils.directory_utils import get_uploaded_files_dir
 
     uploaded_dir = get_uploaded_files_dir()
-
-    # Create directory if it doesn't exist
     uploaded_dir.mkdir(parents=True, exist_ok=True)
-
-    # Clean up before test
-    for file in uploaded_dir.glob("*"):
-        if file.is_file():
-            file.unlink(missing_ok=True)  # parallel xdist workers share this dir
-
+    _remove_files(uploaded_dir)
     yield
-
-    # Clean up after test
-    for file in uploaded_dir.glob("*"):
-        if file.is_file():
-            file.unlink(missing_ok=True)  # parallel xdist workers share this dir
+    _remove_files(uploaded_dir)
 
 
 @pytest.fixture(scope="session")

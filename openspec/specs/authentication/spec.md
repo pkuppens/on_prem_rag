@@ -109,6 +109,17 @@ Sign-in through Google or Microsoft SHALL be offered only when the provider is c
 - **WHEN** a provider callback reports the e-mail address of a user created through a provider
 - **THEN** the response holds a session token for that user and no second user is created
 
+#### Scenario: E-mail address of a password account
+
+- **GIVEN** a user who registered with a password and an e-mail address
+- **WHEN** a provider callback reports that e-mail address
+- **THEN** the response is 409 and no session is created
+
+#### Scenario: Display name already taken
+
+- **WHEN** a first external sign-in carries a display name that is another user's username
+- **THEN** a separate user is created with the e-mail address as username
+
 #### Scenario: Provider sign-in fails
 
 - **WHEN** the provider rejects the callback, or reports no e-mail address

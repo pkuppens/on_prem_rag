@@ -181,6 +181,30 @@ class TestExternalProviders:
 
         assert response.status_code == 401
 
+    @pytest.mark.requirement("authentication", "E-mail address of a password account")
+    @pytest.mark.parametrize(("name", "path", "route"), PROVIDERS)
+    def test_password_account_is_not_taken_over(self, client, database, name, path, route):
+        # Anyone can register any e-mail address, so it must not decide who a provider identity signs in as
+        client.post("/register", json={"username": "squatter", "email": "dana@example.com", "password": "secret"})
+
+        with configured(name, userinfo={"email": "dana@example.com", "name": "Dana"}):
+            response = client.get(f"{path}/callback")
+
+        assert response.status_code == 409
+        assert "token" not in response.json()
+        with database() as db:
+            assert db.query(DBSession).count() == 0
+
+    @pytest.mark.requirement("authentication", "Display name already taken")
+    def test_taken_display_name_gives_a_separate_account(self, client):
+        sign_in(client, "Dana")
+
+        with configured("google", userinfo={"email": "dana@example.com", "name": "Dana"}):
+            response = client.get("/oauth/google/callback")
+
+        assert response.status_code == 200
+        assert response.json()["user"] == {"username": "dana@example.com", "email": "dana@example.com"}
+
     @pytest.mark.requirement("authentication", "Provider sign-in fails")
     @pytest.mark.parametrize(("name", "path", "route"), PROVIDERS)
     @pytest.mark.parametrize(

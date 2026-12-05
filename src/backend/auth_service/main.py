@@ -179,6 +179,31 @@ def me(current_user: User = Depends(get_current_user)) -> User:
     return current_user
 
 
+def sign_in_external_user(db: Session, user_info: dict) -> dict:
+    """Return a new session for the account of a provider identity, creating the account on first sign-in.
+
+    An account with a password is never taken over: its e-mail address was not verified at registration, so it does not
+    prove that the account and the provider identity belong to the same person.
+    """
+    email = user_info["email"]
+    user = db.query(User).filter(User.email == email).first()
+    if user and user.password_hash:
+        raise HTTPException(status_code=409, detail="This e-mail address belongs to a password account. Sign in with the password.")
+
+    if not user:
+        username = user_info.get("name") or email.split("@")[0]
+        if db.query(User).filter(User.username == username).first():
+            username = email  # display names are not unique, e-mail addresses are
+        # Provider users have no local password
+        user = User(username=username, email=email, password_hash=None, roles="user")
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    session = create_session(db, user)
+    return {"status": "success", "token": session.token, "user": {"username": user.username, "email": user.email}}
+
+
 @app.get("/oauth/google")
 async def oauth_google(request: Request):
     """Initiate Google OAuth2 authentication flow."""
@@ -204,31 +229,11 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
 
         if not user_info or not user_info.get("email"):
             raise HTTPException(status_code=400, detail="Failed to get user information from Google")
-
-        # Create or get existing user
-        email = user_info.get("email")
-        user = db.query(User).filter(User.email == email).first()
-
-        if not user:
-            # Create new user from OAuth2 data
-            user = User(
-                username=user_info.get("name", email.split("@")[0]),
-                email=email,
-                password_hash=None,  # OAuth2 users don't have local passwords
-                roles="user",
-            )
-            db.add(user)
-            db.commit()
-            db.refresh(user)
-
-        # Create session
-        session = create_session(db, user)
-
-        return {"status": "success", "token": session.token, "user": {"username": user.username, "email": user.email}}
-
     except Exception as e:
         error_detail = f"Google authentication failed: {str(e)}" if SERVER_DEBUG else "Google authentication failed"
         raise HTTPException(status_code=401, detail=error_detail) from e
+
+    return sign_in_external_user(db, user_info)
 
 
 @app.get("/oauth/outlook")
@@ -256,31 +261,11 @@ async def outlook_callback(request: Request, db: Session = Depends(get_db)):
 
         if not user_info or not user_info.get("email"):
             raise HTTPException(status_code=400, detail="Failed to get user information from Microsoft")
-
-        # Create or get existing user
-        email = user_info.get("email")
-        user = db.query(User).filter(User.email == email).first()
-
-        if not user:
-            # Create new user from OAuth2 data
-            user = User(
-                username=user_info.get("name", email.split("@")[0]),
-                email=email,
-                password_hash=None,  # OAuth2 users don't have local passwords
-                roles="user",
-            )
-            db.add(user)
-            db.commit()
-            db.refresh(user)
-
-        # Create session
-        session = create_session(db, user)
-
-        return {"status": "success", "token": session.token, "user": {"username": user.username, "email": user.email}}
-
     except Exception as e:
         error_detail = f"Microsoft authentication failed: {str(e)}" if SERVER_DEBUG else "Microsoft authentication failed"
         raise HTTPException(status_code=401, detail=error_detail) from e
+
+    return sign_in_external_user(db, user_info)
 
 
 @app.get("/oauth/providers")

@@ -11,6 +11,11 @@ import unicodedata
 def clean_text(text: str, aggressive: bool = False) -> str:
     """Clean and normalize text content.
 
+    >>> clean_text("  Dose:   500   mg   twice a day ")
+    'Dose: 500 mg twice a day'
+    >>> clean_text("ﬁrst dose.....")
+    'first dose...'
+
     Args:
         text: Raw text to clean
         aggressive: Whether to apply aggressive cleaning (removes more content)
@@ -96,6 +101,13 @@ def clean_text_aggressive(text: str) -> str:
 def clean_chunk_text(text: str, min_length: int = 10) -> str | None:
     """Clean chunk text and validate quality.
 
+    >>> clean_chunk_text("short") is None
+    True
+    >>> clean_chunk_text("---------- ----------") is None
+    True
+    >>> clean_chunk_text("Take one   tablet daily.")
+    'Take one tablet daily.'
+
     Args:
         text: Raw chunk text
         min_length: Minimum acceptable text length
@@ -123,6 +135,11 @@ def clean_chunk_text(text: str, min_length: int = 10) -> str | None:
 
 def validate_chunk_quality(chunk_text: str, min_length: int = 10, min_alphanumeric_ratio: float = 0.1) -> bool:
     """Validate chunk text quality.
+
+    >>> validate_chunk_quality("Take one tablet daily.")
+    True
+    >>> validate_chunk_quality("!!!!!!!!!!!!!!!!!!!!")
+    False
 
     Args:
         chunk_text: Text to validate

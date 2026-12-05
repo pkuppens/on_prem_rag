@@ -445,6 +445,13 @@ def parse_datetime_with_timezone(dt_str: str, default_tz: ZoneInfo = AMSTERDAM_T
 
     If timezone information is missing, assumes default_tz (default: Amsterdam).
 
+    >>> parse_datetime_with_timezone("2025-06-24 07:30:54").isoformat()
+    '2025-06-24T07:30:54+02:00'
+    >>> parse_datetime_with_timezone("2025-01-24T07:30:54+00:00").isoformat()
+    '2025-01-24T08:30:54+01:00'
+    >>> parse_datetime_with_timezone("not a date") is None
+    True
+
     Args:
         dt_str: DateTime string in various formats
         default_tz: Default timezone to use if timezone info is missing (default: Europe/Amsterdam)
@@ -488,6 +495,11 @@ def parse_datetime_with_timezone(dt_str: str, default_tz: ZoneInfo = AMSTERDAM_T
 
 def convert_to_standard_format(dt_input: Union[str, datetime]) -> str:
     """Convert datetime input to standard format.
+
+    >>> convert_to_standard_format("5/9/2025 8:08:14 PM")
+    '2025-05-09 20:08:14'
+    >>> convert_to_standard_format("not a date")
+    ''
 
     Args:
         dt_input: String or datetime object to convert

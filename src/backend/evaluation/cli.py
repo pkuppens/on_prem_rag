@@ -10,26 +10,23 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import uuid
 from pathlib import Path
 
 from backend.evaluation.history import DEFAULT_HISTORY_PATH, append_history, build_history_rows
 
 
-def _format_markdown(report: dict) -> str:
-    """Format evaluation report as markdown table."""
-    lines = [
-        "## RAG Evaluation Report",
-        "",
-        "| Strategy | MRR | Recall@5 | Hit@5 | Precision@5 |",
-        "|----------|-----|----------|-------|-------------|",
-    ]
-    for config_name, data in report.items():
-        agg = data.get("aggregates", {})
-        mrr_val = agg.get("mrr", 0)
-        rec = agg.get("recall_at_5", 0)
-        hit = agg.get("hit_at_5", 0)
-        prec = agg.get("precision_at_5", 0)
-        lines.append(f"| {config_name} | {mrr_val:.4f} | {rec:.4f} | {hit:.4f} | {prec:.4f} |")
+def _format_markdown(reports: dict[str, dict]) -> str:
+    """Format the report of each embedding model as one markdown table; the model column appears when comparing."""
+    comparing = len(reports) > 1
+    columns = (["Embedding model"] if comparing else []) + ["Strategy", "MRR", "Recall@5", "Hit@5", "Precision@5"]
+    lines = ["## RAG Evaluation Report", "", f"| {' | '.join(columns)} |", "|" + "---|" * len(columns)]
+    for model, report in reports.items():
+        for config_name, data in report.items():
+            agg = data.get("aggregates", {})
+            values = [f"{agg.get(key, 0):.4f}" for key in ("mrr", "recall_at_5", "hit_at_5", "precision_at_5")]
+            cells = ([model] if comparing else []) + [config_name, *values]
+            lines.append(f"| {' | '.join(cells)} |")
     return "\n".join(lines)
 
 
@@ -63,6 +60,17 @@ def main() -> int:
         help="Configs to compare (default: dense sparse hybrid)",
     )
     parser.add_argument(
+        "--embedding-models",
+        nargs="+",
+        default=None,
+        help="Compare these embedding models; each indexes --corpus into its own temporary store",
+    )
+    parser.add_argument(
+        "--corpus",
+        default=None,
+        help="Folder with the documents to index when comparing embedding models",
+    )
+    parser.add_argument(
         "--top-k",
         type=int,
         default=5,
@@ -80,14 +88,18 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    from backend.evaluation.runner import run_evaluation
+    if bool(args.embedding_models) != bool(args.corpus):
+        parser.error("--embedding-models and --corpus go together")
+
+    from backend.evaluation.runner import compare_embedding_models, run_evaluation
 
     try:
-        report = run_evaluation(
-            dataset_path=args.dataset,
-            configs=args.configs,
-            top_k=args.top_k,
-        )
+        if args.embedding_models:
+            reports = compare_embedding_models(args.dataset, args.corpus, args.embedding_models, args.configs, args.top_k)
+            report = reports
+        else:
+            report = run_evaluation(dataset_path=args.dataset, configs=args.configs, top_k=args.top_k)
+            reports = {_embedding_model_name(): report}
     except FileNotFoundError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
@@ -102,21 +114,23 @@ def main() -> int:
         json_path = out_base.with_suffix(".json") if out_base.suffix != ".json" else out_base
         md_path = json_path.with_suffix(".md")
         json_path.write_text(json_str, encoding="utf-8")
-        md_path.write_text(_format_markdown(report), encoding="utf-8")
+        md_path.write_text(_format_markdown(reports), encoding="utf-8")
         print(f"Wrote {json_path} and {md_path}")
     else:
         print(json_str)
 
     if not args.no_history:
-        rows = build_history_rows(
-            report,
-            dataset=Path(args.dataset).name,
-            embedding_model=_embedding_model_name(),
-            top_k=args.top_k,
-        )
+        run_id = str(uuid.uuid4())
+        rows = [
+            row
+            for model, model_report in reports.items()
+            for row in build_history_rows(
+                model_report, dataset=Path(args.dataset).name, embedding_model=model, top_k=args.top_k, run_id=run_id
+            )
+        ]
         history_path = append_history(rows, args.history)
         # stderr, so stdout stays the plain JSON report
-        print(f"Recorded run {rows[0]['run_id'] if rows else '-'} in {history_path}", file=sys.stderr)
+        print(f"Recorded run {run_id} in {history_path}", file=sys.stderr)
 
     return 0
 

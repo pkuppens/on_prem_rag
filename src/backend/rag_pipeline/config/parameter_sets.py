@@ -5,7 +5,8 @@ This module defines dataclasses for different parameter configurations
 and provides utilities for parameter exploration and validation.
 """
 
-from dataclasses import dataclass
+import os
+from dataclasses import dataclass, replace
 from typing import Any
 
 from backend.llm_gateway.infrastructure.config import get_model_for_backend
@@ -317,9 +318,14 @@ PARAMETER_SETS: dict[str, RAGParams] = {
 
 
 def get_param_set(name: str) -> RAGParams:
-    """Return parameter set by name with fallback to default."""
+    """Return parameter set by name with fallback to default.
 
-    return PARAMETER_SETS.get(name, PARAMETER_SETS[DEFAULT_PARAM_SET_NAME])
+    ``EMBEDDING_MODEL`` replaces the embedding model of every set, so upload and questions use the same one.
+    """
+
+    params = PARAMETER_SETS.get(name, PARAMETER_SETS[DEFAULT_PARAM_SET_NAME])
+    model = os.getenv("EMBEDDING_MODEL")
+    return replace(params, embedding=replace(params.embedding, model_name=model)) if model else params
 
 
 def available_param_sets() -> dict[str, dict[str, Any]]:

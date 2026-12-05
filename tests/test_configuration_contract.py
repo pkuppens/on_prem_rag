@@ -100,3 +100,22 @@ class TestVectorStoreLocation:
 
         with pytest.raises(ValueError, match="eight"):
             VectorStoreConfig()
+
+
+@pytest.mark.requirement("configuration", "Selected model")
+def test_selected_embedding_model(monkeypatch):
+    monkeypatch.setenv("CHROMA_COLLECTION", "documents")
+    monkeypatch.setenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
+
+    assert {get_param_set(name).embedding.model_name for name in PARAMETER_SETS} == {"BAAI/bge-small-en-v1.5"}
+    assert VectorStoreConfig().collection_name == "documents.BAAI-bge-small-en-v1-5"
+    assert PARAMETER_SETS["fast"].embedding.model_name == "sentence-transformers/all-MiniLM-L6-v2"
+
+
+@pytest.mark.requirement("configuration", "No selection")
+def test_no_embedding_model_selected(monkeypatch):
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    monkeypatch.setenv("CHROMA_COLLECTION", "documents")
+
+    assert all(get_param_set(name) is params for name, params in PARAMETER_SETS.items())
+    assert VectorStoreConfig().collection_name == "documents"

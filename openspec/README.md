@@ -37,7 +37,7 @@ drop a row when it triages the code.
 | `guardrails` | SR-011 | #264 |
 | `agent-memory` | none yet | #267 |
 | `medical-agents` | none yet | #267 |
-| `speech-to-text` | SR-004 | #268 |
+| [speech-to-text](specs/speech-to-text/spec.md) | SR-004 | #268 |
 | `progress-events` | SR-001 | #268 |
 | `llm-gateway` | SR-006, SR-009, SSR-LLM-002 | #269 |
 | `configuration` | SR-006, SSR-VEC-003 | #269 |

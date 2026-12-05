@@ -149,6 +149,8 @@ async def ask_voice(audio: UploadFile = File(..., description="Audio file (e.g. 
         )
 
     audio_data = await audio.read()
+    if not audio_data:
+        raise HTTPException(status_code=400, detail="Audio file is empty")
     if len(audio_data) > MAX_VOICE_AUDIO_SIZE:
         raise HTTPException(
             status_code=400,

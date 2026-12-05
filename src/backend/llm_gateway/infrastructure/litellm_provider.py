@@ -7,6 +7,7 @@ via the unified LiteLLM interface. Configure via LLM_BACKEND and LLM_MODEL.
 from __future__ import annotations
 
 from backend.llm_gateway.domain.interfaces import LLMProvider, StreamingLLMProvider
+from backend.llm_gateway.domain.value_objects import ModelNotFoundError
 
 
 class LiteLLMProvider(StreamingLLMProvider):
@@ -55,7 +56,7 @@ class LiteLLMProvider(StreamingLLMProvider):
             content = choice.message.content if hasattr(choice.message, "content") else str(choice.message)
             return (content or "").strip()
         except Exception as e:
-            raise RuntimeError(f"LiteLLM completion failed: {e}") from e
+            raise self._failure("completion", e) from e
 
     def generate_answer_stream(self, prompt: str):
         """Stream answer tokens from the LLM provider.
@@ -97,7 +98,15 @@ class LiteLLMProvider(StreamingLLMProvider):
                 if content:
                     yield content
         except Exception as e:
-            raise RuntimeError(f"LiteLLM streaming failed: {e}") from e
+            raise self._failure("streaming", e) from e
+
+    def _failure(self, action: str, error: Exception) -> RuntimeError:
+        """Translate a LiteLLM error; a model missing on the Ollama server gets its own type, with remediation."""
+        import litellm
+
+        if isinstance(error, litellm.exceptions.NotFoundError) and self.model.startswith("ollama/"):
+            return ModelNotFoundError(self.model.removeprefix("ollama/"), host=self.api_base or "", raw_error=str(error))
+        return RuntimeError(f"LiteLLM {action} failed: {error}")
 
     async def health_check(self) -> bool:
         """Check provider health via a minimal completion.

@@ -7,14 +7,21 @@ Scenarios of openspec/specs/llm-gateway/spec.md (SR-006, SR-009). Configuration 
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import httpx
+import litellm
 import pytest
+from fastapi.testclient import TestClient
 
+from backend.llm_gateway.domain.value_objects import ModelNotFoundError
 from backend.llm_gateway.infrastructure.config import BACKEND_TO_PREFIX, check_data_sovereignty, get_llm_config
 from backend.llm_gateway.infrastructure.litellm_provider import LiteLLMProvider
 from backend.llm_gateway.infrastructure.provider_factory import get_llm_provider_from_env
+from backend.query_service.adapters.llm import LLMCompletionAdapter
+from backend.query_service.api import ask
+from backend.query_service.api.app import app
+from backend.query_service.application.query_orchestrator import QueryOrchestrator
 
 SETTINGS = ["LLM_BACKEND", "LLM_MODEL", "OLLAMA_MODEL", "OLLAMA_BASE_URL", "LLM_MODEL_OPENAI", "DATA_SOVEREIGNTY_MODE"]
 
@@ -96,6 +103,35 @@ class TestCompletion:
     def test_stream_failure(self):
         with patch("litellm.completion", side_effect=ConnectionError("refused")), pytest.raises(RuntimeError, match="refused"):
             list(LiteLLMProvider("ollama/mistral").generate_answer_stream("Dose?"))
+
+
+class TestMissingModel:
+    MISSING = litellm.exceptions.NotFoundError(
+        message='OllamaException - {"error":"model tiny not found"}', model="tiny", llm_provider="ollama"
+    )
+
+    @pytest.mark.requirement("llm-gateway", "Model not installed")
+    @pytest.mark.parametrize("stream", [False, True])
+    def test_names_the_model(self, stream):
+        provider = LiteLLMProvider("ollama/tiny", api_base="http://gpu-box:11434")
+
+        with patch("litellm.completion", side_effect=self.MISSING), pytest.raises(ModelNotFoundError) as raised:
+            list(provider.generate_answer_stream("Dose?")) if stream else provider.generate_answer("Dose?")
+
+        assert (raised.value.model_name, raised.value.host) == ("tiny", "http://gpu-box:11434")
+
+    @pytest.mark.requirement("llm-gateway", "Model not installed")
+    def test_question_gets_503_with_remediation(self):
+        retrieval = MagicMock()
+        retrieval.retrieve.return_value = [{"document_name": "a.pdf", "similarity_score": 0.9, "text": "text"}]
+        completion = LLMCompletionAdapter(provider=LiteLLMProvider("ollama/tiny"))
+        orchestrator = QueryOrchestrator(retrieval_service=retrieval, completion_service=completion)
+
+        with patch.object(ask, "orchestrator", orchestrator), patch("litellm.completion", side_effect=self.MISSING):
+            response = TestClient(app, client=("llm-missing-model", 50000)).post("/api/v1/qa", json={"question": "Dose?"})
+
+        assert response.status_code == 503
+        assert "ollama pull tiny" in response.text
 
 
 class TestHealthCheck:

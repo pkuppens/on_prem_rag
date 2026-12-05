@@ -46,6 +46,11 @@ The gateway SHALL send the prompt to the configured backend and return or stream
 - **WHEN** the backend fails or returns no answer
 - **THEN** a `RuntimeError` naming the failure is raised
 
+#### Scenario: Model not installed
+
+- **WHEN** the Ollama server does not have the configured model
+- **THEN** the failure names the model, and the query API answers 503 with the way to get it
+
 ### Requirement: Health check
 
 The gateway SHALL report whether the configured backend can be used.

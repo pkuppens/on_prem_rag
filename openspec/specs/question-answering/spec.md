@@ -73,7 +73,7 @@ A failure SHALL produce an `application/problem+json` body, never an answer.
 #### Scenario: Retrieval or generation fails
 
 - **WHEN** retrieval or the language model raises an error
-- **THEN** the response is 500 and the detail names the failure
+- **THEN** the response is 500 and the detail reports an internal error without the exception text
 
 #### Scenario: Model not installed
 
@@ -133,4 +133,4 @@ and SHALL return the same fields as a question.
 #### Scenario: Failure during a stream
 
 - **WHEN** retrieval or generation fails after the stream has started
-- **THEN** an `error` event names the failure and `done` still follows
+- **THEN** an `error` event reports an internal error without the exception text and `done` still follows

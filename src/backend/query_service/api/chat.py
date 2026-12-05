@@ -17,6 +17,7 @@ from backend.rag_pipeline.core.llm_providers import ModelNotFoundError
 from backend.rag_pipeline.utils.logging import StructuredLogger
 
 from .errors import model_unavailable_detail
+from .exception_handlers import INTERNAL_ERROR
 from .metrics import get_metrics
 
 logger = StructuredLogger(__name__)
@@ -189,7 +190,7 @@ def _stream_chat_response(
     except Exception as e:
         # The response status is already sent, so the failure has to be an event.
         logger.error("Chat stream failed", question=question, error=str(e))
-        yield _format_sse({"type": "error", "content": f"Error during chat: {e}"})
+        yield _format_sse({"type": "error", "content": f"Error during chat. {INTERNAL_ERROR}"})
     yield _format_sse({"type": "done"})
 
 

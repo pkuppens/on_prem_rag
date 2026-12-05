@@ -159,7 +159,8 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)) -> User:
 @app.post("/login", response_model=TokenOut)
 def login(form: UserCreate, db: Session = Depends(get_db)) -> TokenOut:
     user = db.query(User).filter(User.username == form.username).first()
-    if not user or not verify_password(form.password, user.password_hash):
+    # Users from an external identity provider have no password hash
+    if not user or not user.password_hash or not verify_password(form.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     session = create_session(db, user)
     return TokenOut(token=session.token)

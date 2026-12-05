@@ -30,7 +30,7 @@ drop a row when it triages the code.
 | `question-answering` | SR-002, SR-004, SSR-QRY-001 | #265 |
 | `retrieval` | SR-003, SSR-VEC-001, SSR-QRY-002 | #265 |
 | `document-ingestion` | SR-001, SR-005, SSR-DOC-001 | #266 |
-| `authentication` | SR-007, SSR-AUTH-001 | #264 |
+| [authentication](specs/authentication/spec.md) | SR-007, SSR-AUTH-001 | #264 |
 | `access-control` | SR-011, SSR-SEC-001 | #264 |
 | `audit-logging` | SR-011 | #264 |
 | `privacy-protection` | SR-011 | #264 |

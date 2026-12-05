@@ -36,7 +36,7 @@ Updated: 2026-12-04
 | SR-004 | Versioned HTTP API | UR-002, UR-003 | FEAT-001 | [API_V1_SPEC.md](../technical/API_V1_SPEC.md) | VAL-SR-004 | Contract/API tests; OpenAPI |
 | SR-005 | Persistence of artefacts | UR-001 | FEAT-001, FEAT-005 | [VECTOR_STORE.md](../technical/VECTOR_STORE.md) | VAL-SR-005 | Integration tests; deployment volumes |
 | SR-006 | Configurable models | UR-005 | FEAT-003 | [LLM.md](../technical/LLM.md), [EMBEDDING.md](../technical/EMBEDDING.md) | VAL-SR-006 | Config tests; docs |
-| SR-007 | Authenticated access | UR-006 | FEAT-002, FEAT-006 | [SECURITY.md](../technical/SECURITY.md) | VAL-SR-007 | Auth service tests |
+| SR-007 | Authenticated access | UR-006 | FEAT-002, FEAT-006 | [SECURITY.md](../technical/SECURITY.md) | VAL-SR-007 | [authentication spec](../../openspec/specs/authentication/spec.md); auth service tests |
 | SR-008 | Health / readiness | UR-006 | FEAT-005 | [DEPLOYMENT.md](../DEPLOYMENT.md) | VAL-SR-008 | [health-readiness spec](../../openspec/specs/health-readiness/spec.md); [test_query_health_api.py](../../tests/test_query_health_api.py) |
 | SR-009 | Offline-first; optional externals bounded | UR-005 | EPIC-001, FEAT-003 | SR-009 | VAL-SR-009 | NFR review; config docs |
 | SR-010 | Web client | UR-002 | FEAT-002 | [FRONTEND_API_CONFIGURATION.md](../FRONTEND_API_CONFIGURATION.md) | VAL-SR-010 | Frontend tests per docs |
@@ -55,7 +55,7 @@ Full list: [SOFTWARE_SUBSYSTEM_REQUIREMENTS.md](SOFTWARE_SUBSYSTEM_REQUIREMENTS.
 | SSR-LLM-001 | Generation | SR-002 | VAL-SSR-LLM-001 | LLM provider tests |
 | SSR-API-001 | REST surface | SR-004 | VAL-SSR-API-001 | API route tests |
 | SSR-UI-001 | Web UI | SR-010 | VAL-SSR-UI-001 | [FRONTEND_TESTS.md](../technical/FRONTEND_TESTS.md) |
-| SSR-AUTH-001 | Auth integration | SR-007 | VAL-SSR-AUTH-001 | Auth service tests |
+| SSR-AUTH-001 | Auth integration | SR-007 | VAL-SSR-AUTH-001 | [authentication spec](../../openspec/specs/authentication/spec.md); auth service tests |
 | SSR-SEC-001 | RBAC | SR-011 | VAL-SSR-SEC-001 | Access control tests |
 | SSR-EVAL-001 | Benchmarks | SR-012 | VAL-SSR-EVAL-001 | Eval CLI / [RAG_EVALUATION.md](../technical/RAG_EVALUATION.md) |
 | SSR-DEP-001 | Container topology | SR-005, SR-009 | VAL-SSR-DEP-001 | [TEST_DOCKER.md](../TEST_DOCKER.md), compose |

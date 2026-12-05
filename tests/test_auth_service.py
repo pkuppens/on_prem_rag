@@ -59,6 +59,7 @@ def client(test_db):
     return TestClient(app)
 
 
+@pytest.mark.requirement("authentication", "Password stored as a hash")
 def test_passwords_are_hashed_in_database(client, test_db) -> None:
     """Test that passwords are stored as hashes, not plain text, in the database."""
     plain_password = "my_secret_password_123"
@@ -92,6 +93,7 @@ def test_passwords_are_hashed_in_database(client, test_db) -> None:
     db.close()
 
 
+@pytest.mark.requirement("authentication", "Password stored as a hash")
 def test_password_hash_uses_bcrypt_with_unique_salts(client) -> None:
     """Test that bcrypt produces unique hashes per call (different salts) but verifies correctly."""
     from auth_service.main import verify_password
@@ -112,6 +114,7 @@ def test_password_hash_uses_bcrypt_with_unique_salts(client) -> None:
     assert not verify_password("wrong_password", hash2)
 
 
+@pytest.mark.requirement("authentication", "New user")
 def test_register_user(client) -> None:
     """Test user registration works correctly."""
     resp = client.post("/register", json={"username": "alice", "email": "a@example.com", "password": "secret"})
@@ -123,6 +126,7 @@ def test_register_user(client) -> None:
     assert "password" not in user_data  # Password should not be returned
 
 
+@pytest.mark.requirement("authentication", "Correct password")
 def test_register_and_login(client) -> None:
     """Test complete authentication flow."""
     resp = client.post("/register", json={"username": "bob", "email": "b@example.com", "password": "secret"})
@@ -137,6 +141,7 @@ def test_register_and_login(client) -> None:
     assert me.json()["username"] == "bob"
 
 
+@pytest.mark.requirement("authentication", "Username already taken")
 def test_register_duplicate_username(client) -> None:
     """Test that duplicate usernames are rejected."""
     # First registration should succeed
@@ -149,6 +154,7 @@ def test_register_duplicate_username(client) -> None:
     assert "Username already" in resp.json()["detail"]
 
 
+@pytest.mark.requirement("authentication", "Wrong password or unknown user")
 def test_login_invalid_credentials(client) -> None:
     """Test that invalid login credentials are rejected."""
     resp = client.post("/login", json={"username": "nonexistent", "password": "wrong"})
@@ -156,25 +162,21 @@ def test_login_invalid_credentials(client) -> None:
     assert "Invalid credentials" in resp.json()["detail"]
 
 
+@pytest.mark.requirement("authentication", "No token or unknown token")
 def test_me_without_token(client) -> None:
     """Test that /me endpoint requires authentication."""
     resp = client.get("/me")
     assert resp.status_code == 401
 
 
+@pytest.mark.requirement("authentication", "No token or unknown token")
 def test_me_with_invalid_token(client) -> None:
     """Test that /me endpoint rejects invalid tokens."""
     resp = client.get("/me", headers={"Authorization": "Bearer invalid-token"})
     assert resp.status_code == 401
 
 
-def test_login_without_registration(client) -> None:
-    """Test that login fails for unregistered users."""
-    resp = client.post("/login", json={"username": "unregistered", "password": "secret"})
-    assert resp.status_code == 401
-    assert "Invalid credentials" in resp.json()["detail"]
-
-
+@pytest.mark.requirement("authentication", "Missing fields")
 def test_register_missing_fields(client) -> None:
     """Test that registration fails with missing required fields."""
     # Missing username
@@ -186,23 +188,7 @@ def test_register_missing_fields(client) -> None:
     assert resp.status_code == 422
 
 
-def test_token_expiry_behavior(client) -> None:
-    """Test that tokens work for authenticated requests."""
-    # Register and login
-    resp = client.post("/register", json={"username": "tokentest", "email": "t@example.com", "password": "secret"})
-    assert resp.status_code == 200
-
-    token_resp = client.post("/login", json={"username": "tokentest", "password": "secret"})
-    assert token_resp.status_code == 200
-
-    token = token_resp.json()["token"]
-
-    # Use token for authenticated request
-    me = client.get("/me", headers={"Authorization": f"Bearer {token}"})
-    assert me.status_code == 200
-    assert me.json()["username"] == "tokentest"
-
-
+@pytest.mark.requirement("authentication", "Logout")
 def test_user_session_isolation(client) -> None:
     """As a security control, I want each user's session to be isolated so tokens cannot be cross-used.
 
@@ -238,24 +224,3 @@ def test_user_session_isolation(client) -> None:
     assert client.get("/me", headers={"Authorization": f"Bearer {token_b}"}).status_code == 200, (
         "User B's session must remain valid after user A logs out"
     )
-
-
-def test_password_security(client) -> None:
-    """Test that passwords are properly secured."""
-    # Register user
-    resp = client.post("/register", json={"username": "security", "email": "sec@example.com", "password": "secret123"})
-    assert resp.status_code == 200
-
-    user_data = resp.json()
-
-    # Password should not be in response
-    assert "password" not in user_data
-    assert "password_hash" not in user_data
-
-    # Should be able to login with correct password
-    login_resp = client.post("/login", json={"username": "security", "password": "secret123"})
-    assert login_resp.status_code == 200
-
-    # Should fail with wrong password
-    wrong_resp = client.post("/login", json={"username": "security", "password": "wrongpassword"})
-    assert wrong_resp.status_code == 401

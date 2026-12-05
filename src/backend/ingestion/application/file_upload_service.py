@@ -26,6 +26,11 @@ from backend.shared.utils.directory_utils import ensure_directory_exists, get_up
 logger = StructuredLogger(__name__)
 
 
+def is_plain_filename(filename: str) -> bool:
+    """True when the name cannot point outside the folder it is stored in: no path separators and no ``..``."""
+    return ".." not in filename and "/" not in filename and "\\" not in filename
+
+
 class FileUploadService:
     """Service for handling file uploads, validation, and temporary storage."""
 
@@ -152,7 +157,7 @@ class FileUploadService:
                 "valid": False,
                 "error": f"Unsupported file extension: {file_path.suffix}. Supported extensions: {', '.join(self.SUPPORTED_EXTENSIONS)}",
             }
-        if ".." in file.filename or "/" in file.filename or "\\" in file.filename:
+        if not is_plain_filename(file.filename):
             return {"valid": False, "error": "Filename contains invalid characters"}
         return {"valid": True}
 

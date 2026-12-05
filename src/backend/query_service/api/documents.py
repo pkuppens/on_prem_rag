@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from pydantic import BaseModel, Field, HttpUrl
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from backend.ingestion.application.file_upload_service import is_plain_filename
 from backend.ingestion.infrastructure.vector_store import get_vector_store_write
 from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, RAGParams, get_param_set
 from backend.rag_pipeline.models.document_models import ProcessingStatus, UploadResponse
@@ -138,8 +139,16 @@ async def sync_upload_single_file(file: UploadFile, background_tasks: Background
     if not (filename := file.filename):
         raise HTTPException(status_code=400, detail="Filename is required")
 
+    if not is_plain_filename(filename):
+        raise HTTPException(status_code=400, detail="Filename contains invalid characters")
+
     if not file.size or file.size == 0:
         raise HTTPException(status_code=400, detail="File cannot be empty")
+
+    if file.size > file_upload_service.MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=400, detail=f"File exceeds maximum allowed size ({file_upload_service.MAX_FILE_SIZE} bytes)"
+        )
 
     supported_types = [
         "application/pdf",
@@ -317,7 +326,7 @@ def resolve_document_path(filename: str) -> Path:
     Raises:
         HTTPException: 400 when the name contains path separators, 404 when no stored file matches.
     """
-    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+    if not filename or not is_plain_filename(filename):
         raise HTTPException(status_code=400, detail="document_id must not contain path separators")
 
     candidates = [uploaded_files_dir / filename, *sorted(uploaded_files_dir.glob(f"*/{glob.escape(filename)}"))]

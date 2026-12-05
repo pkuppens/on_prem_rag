@@ -53,6 +53,9 @@ def pytest_configure(config: pytest.Config) -> None:
         os.environ["CHROMA_PERSIST_DIR"] = str(chroma_dir)
         os.environ[_AUTO_CHROMA_DIR_ENV] = str(chroma_dir)
 
+    # Tests that ask questions must not write into the audit trail of the repository.
+    os.environ.setdefault("AUDIT_TRAIL_PATH", str(Path(tempfile.gettempdir()) / f"audit-{_TEST_SESSION_ID}" / "audit.jsonl"))
+
 
 OLLAMA_SKIP_REASON = (
     "Ollama (LLM service) not running on port 11434. "

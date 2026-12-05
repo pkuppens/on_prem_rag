@@ -19,6 +19,7 @@ dependencies instead of concrete imports.
 from __future__ import annotations
 
 import os
+import uuid
 from collections.abc import Generator
 from typing import Any
 
@@ -39,6 +40,11 @@ from ..ports.privacy import IPrivacySanitizer
 from ..ports.retrieval import IRetrievalService
 
 logger = StructuredLogger(__name__)
+
+
+def new_query_id() -> str:
+    """Identifier that groups the audit events of one question."""
+    return uuid.uuid4().hex
 
 
 class QueryOrchestrator(IQueryOrchestrator):
@@ -112,7 +118,8 @@ class QueryOrchestrator(IQueryOrchestrator):
             raise ValueError("Question cannot be empty")
 
         try:
-            chunks = self.retrieve_relevant_chunks(question, top_k, similarity_threshold, strategy=strategy)
+            query_id = new_query_id()
+            chunks = self.retrieve_relevant_chunks(question, top_k, similarity_threshold, strategy=strategy, query_id=query_id)
 
             if not chunks:
                 logger.info(
@@ -121,7 +128,7 @@ class QueryOrchestrator(IQueryOrchestrator):
                 )
                 return self._no_answer_response()
 
-            answer_text = self.generate_answer(question, chunks)
+            answer_text = self.generate_answer(question, chunks, query_id=query_id)
             answer = self._answer_formatter.format_answer(answer_text, chunks)
 
             logger.info(
@@ -146,6 +153,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         top_k: int = 5,
         similarity_threshold: float = 0.7,
         strategy: str | None = None,
+        query_id: str | None = None,
     ) -> list[dict[str, Any]]:
         """Retrieve relevant document chunks for a question.
 
@@ -156,6 +164,7 @@ class QueryOrchestrator(IQueryOrchestrator):
             top_k: Maximum number of chunks to retrieve.
             similarity_threshold: Minimum similarity score.
             strategy: Optional strategy override. When None, uses env or default.
+            query_id: Groups the audit events of one question; generated when omitted.
 
         Returns:
             List of relevant chunks with metadata.
@@ -167,6 +176,8 @@ class QueryOrchestrator(IQueryOrchestrator):
         if not question.strip():
             raise ValueError("Question cannot be empty")
 
+        query_id = query_id or new_query_id()
+        self._audit_question(query_id, question)
         try:
             params = get_param_set(DEFAULT_PARAM_SET_NAME)
             ret = params.retrieval
@@ -187,9 +198,13 @@ class QueryOrchestrator(IQueryOrchestrator):
                 threshold=similarity_threshold,
             )
 
+            if self._audit:
+                names = [str(chunk.get("document_name", "")) for chunk in filtered_results]
+                self._audit.log_retrieval(query_id, len(filtered_results), strategy, names)
             return filtered_results
 
         except Exception as e:
+            self._audit_error(query_id, e, "retrieval")
             logger.error("Error during chunk retrieval", question=question, error=str(e))
             raise RuntimeError(f"Failed to retrieve relevant chunks: {str(e)}") from e
 
@@ -198,6 +213,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         question: str,
         context_chunks: list[dict[str, Any]],
         conversation_history: list[dict[str, str]] | None = None,
+        query_id: str | None = None,
     ) -> str:
         """Generate an answer using LLM based on question and context.
 
@@ -205,6 +221,7 @@ class QueryOrchestrator(IQueryOrchestrator):
             question: The question to answer.
             context_chunks: Relevant document chunks as context.
             conversation_history: Optional prior messages for multi-turn context.
+            query_id: Groups the audit events of one question; generated when omitted.
 
         Returns:
             Generated answer text.
@@ -219,6 +236,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         if not context_chunks:
             raise ValueError("Context chunks are required for answer generation")
 
+        query_id = query_id or new_query_id()
         try:
             prompt = self._prompt_builder.build_qa_prompt(question, context_chunks, conversation_history)
             answer = self._llm.generate(prompt)
@@ -230,11 +248,14 @@ class QueryOrchestrator(IQueryOrchestrator):
                 answer_length=len(answer),
             )
 
+            self._audit_answer(query_id, answer.strip())
             return answer.strip()
 
-        except ModelNotFoundError:
+        except ModelNotFoundError as e:
+            self._audit_error(query_id, e, "generation")
             raise  # the API answers this one with remediation steps
         except Exception as e:
+            self._audit_error(query_id, e, "generation")
             logger.error("Error during answer generation", question=question, error=str(e))
             raise RuntimeError(f"Failed to generate answer: {str(e)}") from e
 
@@ -243,6 +264,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         question: str,
         context_chunks: list[dict[str, Any]],
         conversation_history: list[dict[str, str]] | None = None,
+        query_id: str | None = None,
     ) -> Generator[str, None, None]:
         """Stream answer tokens from LLM.
 
@@ -250,6 +272,7 @@ class QueryOrchestrator(IQueryOrchestrator):
             question: The question to answer.
             context_chunks: Relevant document chunks as context.
             conversation_history: Optional prior messages.
+            query_id: Groups the audit events of one question; generated when omitted.
 
         Yields:
             Answer text chunks as they arrive from the LLM provider.
@@ -264,17 +287,28 @@ class QueryOrchestrator(IQueryOrchestrator):
             raise ValueError("Context chunks are required for answer generation")
 
         prompt = self._prompt_builder.build_qa_prompt(question, context_chunks, conversation_history)
-        yield from self._llm.generate_stream(prompt)
+        yield from self._audited_stream(query_id or new_query_id(), prompt)
 
     def generate_direct(self, question: str, conversation_history: list[dict[str, str]] | None = None) -> str:
         """Answer from the language model alone, without retrieved context."""
-        return self._llm.generate(self._prompt_builder.build_direct_prompt(question, conversation_history)).strip()
+        query_id = new_query_id()
+        self._audit_question(query_id, question)
+        try:
+            answer = self._llm.generate(self._prompt_builder.build_direct_prompt(question, conversation_history)).strip()
+        except Exception as e:
+            self._audit_error(query_id, e, "generation")
+            raise
+        self._audit_answer(query_id, answer)
+        return answer
 
     def generate_direct_stream(
         self, question: str, conversation_history: list[dict[str, str]] | None = None
     ) -> Generator[str, None, None]:
         """Stream an answer from the language model alone, without retrieved context."""
-        yield from self._llm.generate_stream(self._prompt_builder.build_direct_prompt(question, conversation_history))
+        query_id = new_query_id()
+        self._audit_question(query_id, question)
+        prompt = self._prompt_builder.build_direct_prompt(question, conversation_history)
+        yield from self._audited_stream(query_id, prompt)
 
     # --- Domain workflow with Conversation aggregate ---
 
@@ -344,6 +378,32 @@ class QueryOrchestrator(IQueryOrchestrator):
         return answer
 
     # --- Private helpers ---
+
+    def _audit_question(self, query_id: str, question: str) -> None:
+        if self._audit:
+            self._audit.log_query_received(query_id, question)
+
+    def _audit_answer(self, query_id: str, answer: str) -> None:
+        if self._audit:
+            self._audit.log_answer(query_id, answer)
+
+    def _audit_error(self, query_id: str, error: BaseException, stage: str) -> None:
+        if self._audit:
+            self._audit.log_error(query_id, type(error).__name__, stage)
+
+    def _audited_stream(self, query_id: str, prompt: str) -> Generator[str, None, None]:
+        """Stream the answer to ``prompt`` and record it, or why it stayed incomplete."""
+        parts: list[str] = []
+        try:
+            for token in self._llm.generate_stream(prompt):
+                parts.append(token)
+                yield token
+        except NotImplementedError:
+            raise  # not a failure: the caller asks for the whole answer instead
+        except (Exception, GeneratorExit) as e:  # GeneratorExit: the client went away
+            self._audit_error(query_id, e, "generation")
+            raise
+        self._audit_answer(query_id, "".join(parts).strip())
 
     def _no_answer_response(self) -> dict[str, Any]:
         """Create a standardized 'no answer' response."""

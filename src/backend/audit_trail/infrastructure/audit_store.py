@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
@@ -20,6 +21,7 @@ from backend.audit_trail.domain.entities import (
     GuardrailEventEntry,
     GuardrailType,
     PatientIsolationAuditEntry,
+    QueryEventEntry,
 )
 from backend.audit_trail.ports.audit_store import AuditEntry, AuditQuery, IAuditStore
 
@@ -151,6 +153,8 @@ def _entry_to_dict(entry: AuditEntry) -> dict:
                 "confidence_score": entry.confidence_score,
             }
         )
+    elif isinstance(entry, QueryEventEntry):
+        base.update({k: v for k, v in asdict(entry).items() if k not in ("entry_id", "timestamp")})
     elif isinstance(entry, PatientIsolationAuditEntry):
         base.update(
             {
@@ -200,6 +204,9 @@ def _dict_to_entry(data: dict) -> AuditEntry:
             processing_time_ms=data.get("processing_time_ms", 0),
             confidence_score=data.get("confidence_score", 1.0),
         )
+    if entry_type == "QueryEventEntry":
+        fields = {k: v for k, v in data.items() if k not in ("type", "entry_id", "timestamp")}
+        return QueryEventEntry(entry_id=entry_id, timestamp=timestamp, **fields)
     if entry_type == "PatientIsolationAuditEntry":
         return PatientIsolationAuditEntry(
             entry_id=entry_id,

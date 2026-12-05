@@ -9,6 +9,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from backend.audit_trail.infrastructure.audit_store import InMemoryAuditStore
+from backend.audit_trail.ports.audit_store import AuditQuery
 from backend.query_service.adapters.access_control import AccessControlAdapter
 from backend.query_service.adapters.audit import AuditTrailAdapter
 from backend.query_service.adapters.llm import LLMCompletionAdapter
@@ -66,26 +68,24 @@ class TestAccessControlAdapter:
 
 
 class TestAuditTrailAdapter:
-    def test_log_query_received_noop_without_service(self):
-        adapter = AuditTrailAdapter()
-        # Should not raise
-        adapter.log_query_received("q1", "hello", "u1", "s1")
+    def test_events_hold_digests_instead_of_texts_and_names(self):
+        store = InMemoryAuditStore()
+        adapter = AuditTrailAdapter(store)
 
-    def test_log_query_received_noop_without_service(self):
-        adapter = AuditTrailAdapter()
-        adapter.log_query_received("q1", "hello", "u1", "s1")
+        adapter.log_query_received("q1", "secret question")
+        adapter.log_retrieval("q1", 2, "hybrid", ["jan.pdf", "jan.pdf"])
+        adapter.log_answer("q1", "secret answer")
 
-    def test_log_error_noop_without_service(self):
-        adapter = AuditTrailAdapter()
-        adapter.log_error("q1", "something failed", "retrieval")
+        entries = store.query(AuditQuery())
+        assert [e.event for e in entries] == ["question", "retrieval", "answer"]
+        assert "secret" not in repr(entries) and "jan.pdf" not in repr(entries)
+        assert len(entries[1].document_hashes) == 1
 
-    def test_log_retrieval_noop(self):
-        adapter = AuditTrailAdapter()
-        adapter.log_retrieval("q1", 3, "hybrid")
+    def test_unwritable_trail_does_not_raise(self, tmp_path, monkeypatch):
+        (tmp_path / "file").write_text("x")
+        monkeypatch.setenv("AUDIT_TRAIL_PATH", str(tmp_path / "file" / "audit.jsonl"))
 
-    def test_log_answer_noop(self):
-        adapter = AuditTrailAdapter()
-        adapter.log_answer("q1", "what?", "answer", "high")
+        AuditTrailAdapter().log_answer("q1", "answer")
 
 
 # ---------------------------------------------------------------------------

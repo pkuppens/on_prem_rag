@@ -13,6 +13,17 @@ spec:
     requests:
       storage: 2Gi
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: audit-trail
+  namespace: onpremrag
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -86,10 +97,15 @@ spec:
           volumeMounts:
             - name: uploads
               mountPath: /app/uploaded_files
+            - name: audit
+              mountPath: /app/data/audit
       volumes:
         - name: uploads
           persistentVolumeClaim:
             claimName: uploaded-files
+        - name: audit
+          persistentVolumeClaim:
+            claimName: audit-trail
 ---
 apiVersion: v1
 kind: Service

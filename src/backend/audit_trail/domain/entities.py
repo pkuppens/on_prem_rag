@@ -172,6 +172,28 @@ class GuardrailEventEntry:
 
 
 @dataclass
+class QueryEventEntry:
+    """One step of answering a question: question, retrieval, answer or error.
+
+    Holds digests, counts and codes only; never the text of a question, answer or document, or a user name.
+    """
+
+    entry_id: UUID = field(default_factory=uuid4)
+    timestamp: datetime = field(default_factory=datetime.utcnow)
+    event: str = ""  # "question", "retrieval", "answer" or "error"
+    query_id: str = ""  # Groups the events of one question
+    user_hash: str = ""  # Empty without sign-in
+    user_role: str = ""
+    question_hash: str = ""
+    answer_hash: str = ""
+    document_hashes: List[str] = field(default_factory=list)
+    chunk_count: int = 0
+    strategy: str = ""
+    error_type: str = ""
+    stage: str = ""
+
+
+@dataclass
 class PatientIsolationAuditEntry:
     """AUDIT LOG 3: Records patient data isolation checks.
 

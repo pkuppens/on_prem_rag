@@ -105,7 +105,7 @@ def test_chat_endpoint_accepts_messages(monkeypatch) -> None:
     def mock_retrieve(*args, **kwargs):
         return mock_chunks
 
-    def mock_generate(question, chunks, conversation_history=None):
+    def mock_generate(question, chunks, conversation_history=None, query_id=None):
         return "Mocked answer"
 
     monkeypatch.setattr("backend.query_service.api.chat.orchestrator.retrieve_relevant_chunks", mock_retrieve)

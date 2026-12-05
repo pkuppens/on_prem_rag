@@ -52,6 +52,8 @@ async def transcribe_audio(
         )
 
     audio_data = await audio.read()
+    if not audio_data:
+        raise HTTPException(status_code=400, detail="Audio file is empty")
     if len(audio_data) > MAX_AUDIO_SIZE:
         raise HTTPException(
             status_code=400,
@@ -122,6 +124,8 @@ async def transcribe_audio_draft(
         )
 
     audio_data = await audio.read()
+    if not audio_data:
+        raise HTTPException(status_code=400, detail="Audio file is empty")
     if len(audio_data) > MAX_AUDIO_SIZE:
         raise HTTPException(
             status_code=400,

@@ -102,7 +102,7 @@ class FileUploadService:
                         rejected_files.append({"filename": file.filename, "error": validation_result["error"]})
                         logger.warning("File rejected", filename=file.filename, error=validation_result["error"])
                 except Exception as e:
-                    error_msg = f"Unexpected error processing {file.filename}: {str(e)}"
+                    error_msg = f"Unexpected error processing {file.filename}, see the server log"
                     rejected_files.append({"filename": file.filename, "error": error_msg})
                     logger.error("File processing error", filename=file.filename, error=str(e))
 
@@ -131,7 +131,7 @@ class FileUploadService:
         except Exception as e:
             logger.error("Upload failed", task_id=task_id, error=str(e))
             self._processing_tasks[task_id].status = "error"
-            self._processing_tasks[task_id].message = f"Upload failed: {str(e)}"
+            self._processing_tasks[task_id].message = "Upload failed"
             raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}") from e
 
     async def _validate_file(self, file: UploadFile) -> dict[str, Any]:

@@ -205,7 +205,7 @@ async def sync_upload_single_file(file: UploadFile, background_tasks: Background
 
     except PermissionError as e:
         logger.error("Upload directory not writable.", error=str(e))
-        await progress_notifier.notify(ProgressEvent(filename, -1, f"Upload failed: {str(e)}"))
+        await progress_notifier.notify(ProgressEvent(filename, -1, "Upload failed"))
         raise HTTPException(
             status_code=500,
             detail={
@@ -218,11 +218,11 @@ async def sync_upload_single_file(file: UploadFile, background_tasks: Background
         ) from e
     except OSError as e:
         logger.error("File system error during upload", filename=filename, error=str(e))
-        await progress_notifier.notify(ProgressEvent(filename, -1, f"Upload failed: {str(e)}"))
+        await progress_notifier.notify(ProgressEvent(filename, -1, "Upload failed"))
         raise HTTPException(status_code=500, detail={"error": str(e), "remediation": "Check backend logs."}) from e
     except Exception as e:
         error_msg = str(e)
-        await progress_notifier.notify(ProgressEvent(filename, -1, f"Upload failed: {error_msg}"))
+        await progress_notifier.notify(ProgressEvent(filename, -1, "Upload failed"))
         detail: str | dict = error_msg
         if os.getenv("ENVIRONMENT") == "development":
             import traceback
@@ -257,7 +257,8 @@ async def process_async_task_documents(task_id: str, params_name: str) -> None:
                 f"Processing completed with errors: {results['processed_files']} successful, {results['failed_files']} failed",
             )
     except Exception as e:
-        file_upload_service.update_processing_status(task_id, "error", -1.0, f"Processing failed: {str(e)}")
+        logger.error("Processing of uploaded files failed", task_id=task_id, error=str(e))
+        file_upload_service.update_processing_status(task_id, "error", -1.0, "Processing failed")
 
 
 @router.post("", response_model=None)

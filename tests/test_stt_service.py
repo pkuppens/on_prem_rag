@@ -362,7 +362,7 @@ class TestSTTAPIEndpoints:
         assert resp.status_code == 400
 
     def test_ask_voice_transcription_failure_returns_500(self):
-        """As a user I want a clear 500 with the cause when transcription fails, not an unhandled crash.
+        """As a user I want a clear 500 when transcription fails, not an unhandled crash.
         Technical: the error path logs via StructuredLogger, which has no .exception() (#212 found this).
         """
         from fastapi.testclient import TestClient
@@ -373,7 +373,7 @@ class TestSTTAPIEndpoints:
             get_service.return_value.transcribe_only.side_effect = RuntimeError("cublas64_12.dll not found")
             resp = TestClient(app).post("/api/v1/qa/voice", files={"audio": ("q.wav", b"RIFF", "audio/wav")})
         assert resp.status_code == 500
-        assert "cublas64_12.dll not found" in resp.json()["detail"]
+        assert "internal error" in resp.json()["detail"] and "cublas64_12" not in resp.text
 
     @pytest.mark.slow
     @pytest.mark.ci_skip

@@ -58,7 +58,7 @@ A failure of the speech engine SHALL be reported as an error, and the informatio
 #### Scenario: Transcription fails
 
 - **WHEN** the transcription engine raises an error
-- **THEN** the response is 500 and the detail names the failure
+- **THEN** the response is 500 and the detail reports an internal error without the exception text
 
 #### Scenario: Service information
 

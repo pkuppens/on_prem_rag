@@ -194,7 +194,7 @@ class TestFailures:
 
         assert response.status_code == 500
         assert response.headers["content-type"] == "application/problem+json"
-        assert "store down" in response.json()["detail"]
+        assert "internal error" in response.json()["detail"] and "store down" not in response.text
         assert "answer" not in response.json()
 
     @pytest.mark.requirement("question-answering", "Model not installed")

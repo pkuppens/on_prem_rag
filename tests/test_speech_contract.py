@@ -146,7 +146,7 @@ class TestEngineFailures:
         response = send(speech, path)
 
         assert response.status_code == 500
-        assert "model file missing" in response.json()["detail"]
+        assert "internal error" in response.json()["detail"] and "model file missing" not in response.text
 
     @pytest.mark.requirement("speech-to-text", "Service information")
     def test_info(self, speech):

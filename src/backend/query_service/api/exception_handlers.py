@@ -5,20 +5,32 @@ Same handlers as the original rag_pipeline/api/exception_handlers.py.
 
 from __future__ import annotations
 
+import os
+
 from fastapi import Request, status
 from fastapi.exceptions import HTTPException, RequestValidationError
 from fastapi.responses import JSONResponse
 
+from backend.rag_pipeline.utils.logging import StructuredLogger
+
 PROBLEM_JSON = "application/problem+json"
+INTERNAL_ERROR = "An internal error occurred. The server log has the details."
+
+logger = StructuredLogger(__name__)
 
 
 async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
     """Convert HTTPException to RFC 7807 Problem Details format."""
+    detail = exc.detail
+    # The detail of a 500 carries exception text (paths, internals): it goes to the log, not to the caller.
+    if exc.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR and os.getenv("ENVIRONMENT") != "development":
+        logger.error("Server error", path=request.url.path, detail=str(exc.detail))
+        detail = INTERNAL_ERROR
     content = {
         "type": "about:blank",
-        "title": exc.detail if isinstance(exc.detail, str) else "HTTP Error",
+        "title": detail if isinstance(detail, str) else "HTTP Error",
         "status": exc.status_code,
-        "detail": exc.detail,
+        "detail": detail,
         "instance": str(request.url.path),
     }
     return JSONResponse(

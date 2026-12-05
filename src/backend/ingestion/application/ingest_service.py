@@ -360,4 +360,4 @@ class IngestionService:
 
         except Exception as e:
             logger.error("Error during background processing", filename=filename, error=str(e))
-            await progress_notifier.notify(ProgressEvent(filename, -1, f"Processing failed: {str(e)}"))
+            await progress_notifier.notify(ProgressEvent(filename, -1, "Processing failed"))

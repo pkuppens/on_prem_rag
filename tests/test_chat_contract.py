@@ -94,7 +94,7 @@ class TestAnswerInConversation:
         response = service.client.post(CHAT, json={"messages": CONVERSATION})
 
         assert response.status_code == 500
-        assert "store offline" in response.json()["detail"]
+        assert "internal error" in response.json()["detail"] and "store offline" not in response.text
 
     @pytest.mark.requirement("question-answering", "Chat failure")
     def test_missing_model(self, service):
@@ -149,4 +149,4 @@ class TestStreamedConversation:
         received = events(service, direct=direct)
 
         assert [e["type"] for e in received][-2:] == ["error", "done"]
-        assert "backend offline" in received[-2]["content"]
+        assert "internal error" in received[-2]["content"] and "backend offline" not in received[-2]["content"]

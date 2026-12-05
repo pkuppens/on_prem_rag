@@ -55,10 +55,10 @@ async def process_document_background(file_path, filename: str, params_name: str
 
 @router.get("")
 async def list_documents() -> dict[str, list[str]]:
-    """Return a list of uploaded document filenames."""
+    """Return a list of uploaded document filenames, from single and multi file uploads."""
     logger.info("GET /api/v1/documents")
-    files = [f.name for f in uploaded_files_dir.iterdir() if f.is_file()]
-    return {"files": files}
+    stored = [*uploaded_files_dir.glob("*"), *uploaded_files_dir.glob("*/*")]
+    return {"files": sorted({f.name for f in stored if f.is_file()})}
 
 
 class DocumentFromUrlRequest(BaseModel):

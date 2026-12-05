@@ -25,41 +25,26 @@ def generate_embeddings(
     """Generate embeddings for a list of domain ``Chunk`` objects.
 
     Args:
-        chunks: Domain ``Chunk`` objects with text to embed.
+        chunks: Domain ``Chunk`` objects with text to embed; none of them empty.
         embedding_provider: The ``EmbeddingProvider`` from LLM Gateway.
         progress_callback: Optional callback(progress 0.0-1.0).
 
     Returns:
-        List of embedding vectors, one per non-empty chunk.
+        List of embedding vectors, one per chunk, in the same order.
+
+    Raises:
+        Exception: Whatever the provider raises. Skipping a chunk would pair later vectors with the wrong text.
     """
     if not chunks:
         return []
 
-    # Filter out empty chunks
-    non_empty = [c for c in chunks if c.text.strip() and not c.is_empty]
-    skipped = len(chunks) - len(non_empty)
-
-    if skipped > 0:
-        logger.info("Skipped %d empty chunks during embedding", skipped)
-
     embeddings: list[list[float]] = []
 
-    for i, chunk in enumerate(non_empty):
-        text = chunk.text.strip()
-        if not text:
-            continue
+    for i, chunk in enumerate(chunks):
+        embeddings.append(embedding_provider.get_text_embedding(chunk.text.strip()))
 
-        try:
-            embedding = embedding_provider.get_text_embedding(text)
-            embeddings.append(embedding)
-
-            if progress_callback and (i % 10 == 0 or i == len(non_empty) - 1):
-                progress = (i + 1) / len(non_empty)
-                progress_callback(progress)
-
-        except Exception as e:
-            logger.error("Embedding failed for chunk %d: %s", i, str(e))
-            continue
+        if progress_callback and (i % 10 == 0 or i == len(chunks) - 1):
+            progress_callback((i + 1) / len(chunks))
 
     logger.debug("Generated %d embeddings", len(embeddings))
     return embeddings

@@ -247,7 +247,7 @@ def chunk_documents(
         # Convert nodes to domain Chunks
         for node in page_chunks:
             chunk_index = len(all_chunks)
-            doc_id = f"{source_path.stem}_{chunk_index}"
+            doc_id = f"{source_path.name}_{chunk_index}"  # with extension: report.md and report.txt differ
             domain_chunk = Chunk(
                 text=node.text or "",
                 chunk_index=chunk_index,

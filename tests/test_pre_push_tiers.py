@@ -1,5 +1,6 @@
 """Tests for scripts/pre_push_tiers.py (#212): capability-gated pre-push test tiers."""
 
+import io
 import subprocess
 import sys
 
@@ -97,6 +98,16 @@ class TestDetectGpu:
 
 
 class TestRunTier:
+    def test_output_the_console_cannot_encode(self, monkeypatch):
+        """As a developer I want to see a failing test even if its output has characters my console lacks."""
+        console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        monkeypatch.setattr(sys, "stdout", console)
+        tier = Tier("fast", [sys.executable, "-c", "import sys; sys.stdout.buffer.write('x \\ufffd y'.encode())"])
+
+        assert pre_push_tiers.run_tier(tier) is True
+        console.flush()
+        assert b"x ? y" in console.buffer.getvalue()
+
     def test_failing_command_marks_tier_failed(self):
         tier = Tier("x", [sys.executable, "-c", "print('boom'); raise SystemExit(1)"])
         assert pre_push_tiers.run_tier(tier) is False

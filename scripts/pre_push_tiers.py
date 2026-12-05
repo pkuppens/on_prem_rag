@@ -148,6 +148,12 @@ def last_summary_line(output: str) -> str:
     return lines[-1] if lines else ""
 
 
+def echo(line: str) -> None:
+    """Write test output, replacing what the console encoding (cp1252 when redirected on Windows) cannot express."""
+    encoding = sys.stdout.encoding or "utf-8"
+    sys.stdout.write(line.encode(encoding, errors="replace").decode(encoding))
+
+
 def run_tier(tier: Tier, env: dict[str, str] | None = None) -> bool:
     """Run one tier, streaming its output; record status, duration and summary line."""
     print(f"\n[PRE-PUSH] === tier {tier.name}: {' '.join(tier.command[1:])}", flush=True)
@@ -165,7 +171,7 @@ def run_tier(tier: Tier, env: dict[str, str] | None = None) -> bool:
     captured: list[str] = []
     assert proc.stdout is not None
     for line in proc.stdout:
-        sys.stdout.write(line)
+        echo(line)
         captured.append(line)
     returncode = proc.wait()
     tier.duration_s = time.monotonic() - start

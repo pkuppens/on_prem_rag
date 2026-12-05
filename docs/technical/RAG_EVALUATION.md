@@ -54,6 +54,7 @@ Retrieval metrics (Precision@k, Recall@k, MRR, Hit rate) require matching retrie
 
 - After normalization (lowercase, collapse whitespace), the shorter of the two is fully contained in the longer
 - The shorter string has at least 20 characters (avoids trivial matches)
+- Ground truth passages under 20 characters can never match, so recall leaves them out
 
 This handles chunking variations (overlap, boundaries) between the corpus and benchmark.
 

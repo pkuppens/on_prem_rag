@@ -41,4 +41,4 @@ drop a row when it triages the code.
 | [progress-events](specs/progress-events/spec.md) | SR-001 | #268 |
 | [llm-gateway](specs/llm-gateway/spec.md) | SR-006, SR-009, SSR-LLM-002 | #269 |
 | [configuration](specs/configuration/spec.md) | SR-006, SSR-VEC-003 | #269 |
-| `retrieval-evaluation` | SR-012, SSR-EVAL-001 | #269 |
+| [retrieval-evaluation](specs/retrieval-evaluation/spec.md) | SR-012, SSR-EVAL-001 | #269 |

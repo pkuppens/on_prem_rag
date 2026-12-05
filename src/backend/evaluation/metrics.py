@@ -83,24 +83,17 @@ def recall_at_k(
         k: Cutoff rank.
 
     Returns:
-        Value in [0, 1]. 1.0 if all ground truth found in top-k.
+        Value in [0, 1]. 1.0 if all ground truth found in top-k. Passages too short to be matched
+        (under 20 characters) are left out; 0.0 when none is long enough.
     """
     if not ground_truth_contexts:
         return 1.0
+    matchable = [gt for gt in ground_truth_contexts if len(_normalize(gt)) >= 20]
+    if not matchable:
+        return 0.0
     top_k = retrieved_chunks[:k]
-    # Count how many ground truth contexts are "covered" by at least one retrieved chunk
-    covered = 0
-    for gt in ground_truth_contexts:
-        norm_gt = _normalize(gt)
-        if len(norm_gt) < 20:
-            covered += 1
-            continue
-        for c in top_k:
-            text = c.get("text", "") or ""
-            if _chunk_matches_ground_truth(text, [gt]):
-                covered += 1
-                break
-    return covered / len(ground_truth_contexts)
+    covered = sum(any(_chunk_matches_ground_truth(c.get("text", "") or "", [gt]) for c in top_k) for gt in matchable)
+    return covered / len(matchable)
 
 
 def mrr(

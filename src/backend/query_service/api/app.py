@@ -31,7 +31,12 @@ app = FastAPI(
 app.add_exception_handler(HTTPException, http_exception_handler)
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 
-# Rate limiting (outermost)
+# Sign-in check (added first, so rate limiting, correlation id and the request log also cover rejected requests)
+from .middleware.authentication import AuthenticationMiddleware
+
+app.add_middleware(AuthenticationMiddleware)
+
+# Rate limiting
 from .middleware.rate_limit import RateLimitMiddleware
 
 app.add_middleware(RateLimitMiddleware, requests_per_minute=120)

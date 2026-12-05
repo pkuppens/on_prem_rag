@@ -5,7 +5,8 @@
 Registration, sign-in and session tokens of the auth service. Implements SR-007 and SSR-AUTH-001
 ([system requirements](../../../docs/requirements/SYSTEM_REQUIREMENTS.md#sr-007--authentication-and-sessions)).
 
-This describes the auth service itself. It does not claim that other services require a signed-in user.
+This describes the auth service, and the session check of the query service, which is off unless configured
+([ADR 0001](../../../docs/adr/0001-security-controls-on-the-query-path.md)).
 
 ## Requirements
 
@@ -124,3 +125,34 @@ Sign-in through Google or Microsoft SHALL be offered only when the provider is c
 
 - **WHEN** the provider rejects the callback, or reports no e-mail address
 - **THEN** the response is 401, without error details unless server debugging is on, and no user is created
+
+### Requirement: The query service can require a session
+
+With `AUTH_REQUIRED=true` the query service SHALL answer `/api/v1` routes, except health checks, only for a valid
+session of the auth service.
+
+#### Scenario: Signed-in request
+
+- **WHEN** a request carries a valid session token
+- **THEN** it is handled
+
+#### Scenario: Request without a valid session
+
+- **WHEN** the token is missing, unknown or ended by logout
+- **THEN** the response is 401
+
+#### Scenario: Open routes
+
+- **WHEN** a health check is requested without a token
+- **THEN** it is answered
+
+#### Scenario: Auth service unavailable
+
+- **WHEN** the auth service cannot be reached or fails
+- **THEN** the response is 503 and the request is not handled
+
+#### Scenario: Sign-in not required
+
+- **WHEN** `AUTH_REQUIRED` is not set to true
+- **THEN** requests are handled without a token
+

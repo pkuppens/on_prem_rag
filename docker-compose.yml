@@ -84,7 +84,7 @@ services:
       - "${AUTH_PORT:-9181}:${AUTH_PORT:-9181}"
     networks:
       - app-network
-    command: uvicorn src.backend.auth_service.main:app --host 0.0.0.0 --port ${AUTH_PORT:-9181} --reload
+    command: uvicorn backend.auth_service.main:app --host 0.0.0.0 --port ${AUTH_PORT:-9181} --reload
 
   frontend:
     build:

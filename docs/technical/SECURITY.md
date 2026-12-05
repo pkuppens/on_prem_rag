@@ -14,7 +14,6 @@ This document describes **security-related components** that exist in the reposi
 
 | Area | Role | Code location |
 | ---- | ---- | ------------- |
-| JWT helpers | Token creation and verification utilities | [src/backend/security/security_manager.py](../../src/backend/security/security_manager.py) |
 | Auth microservice | OAuth2-oriented flows, sessions, user store (SQLite) | [src/backend/auth_service/](../../src/backend/auth_service/) |
 | Access control | Role and permission model (domain-driven) | [src/backend/access_control/](../../src/backend/access_control/) |
 | Audit trail | Audit entities and logging related to guardrails and access | [src/backend/audit_trail/](../../src/backend/audit_trail/) |
@@ -25,7 +24,7 @@ This document describes **security-related components** that exist in the reposi
 ## Authentication and authorization
 
 - The **auth_service** exposes registration, login, session validation, and OAuth-related endpoints (see [AUTHENTICATION_AUTORISATION.md](../AUTHENTICATION_AUTORISATION.md)).
-- **JWT** usage for services that rely on bearer tokens is supported via `security_manager` and related helpers.
+- Login returns an opaque session token that the auth_service stores and validates itself; it is not a JWT.
 - **access_control** encodes role-based rules in code (see domain and value objects). Integrations with the FastAPI layer depend on how routes enforce permissions; treat route-level auth as part of your deployment review.
 
 ## Audit and guardrails
@@ -51,7 +50,6 @@ This document describes **security-related components** that exist in the reposi
 
 ## Code Files
 
-- [src/backend/security/security_manager.py](../../src/backend/security/security_manager.py) — JWT token creation and verification helper
 - [src/backend/auth_service/](../../src/backend/auth_service/) — Authentication microservice
 - [src/backend/access_control/](../../src/backend/access_control/) — Role-based access control domain
 - [src/backend/audit_trail/](../../src/backend/audit_trail/) — Audit logging entities and services

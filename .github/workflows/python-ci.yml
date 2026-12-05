@@ -114,8 +114,8 @@ jobs:
           # -n auto: one worker per physical core (2 on a public runner); 4 workers (-n logical) were not faster, see CI_SETUP.md
           # --dist loadfile: keep tests from the same file on the same worker (preserves fixtures)
           # pytest-cov auto-combines coverage across workers
-          # --cov-fail-under=70 is the gate (line+branch); the 80% target below is warning-only. See docs/testing/TEST_STRATEGY.md
-          TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 uv run pytest -n auto --dist loadfile -m "not internet and not slow and not ollama and not docker and not guardrails_ci_skip and not ci_skip" --junitxml=test-results-unit.xml --cov --cov-report=xml --cov-report=json:coverage.json --cov-report=html --cov-report=term-missing --cov-fail-under=70
+          # --cov-fail-under=80 is the gate (line+branch); the 85% target below is warning-only. See docs/testing/TEST_STRATEGY.md
+          TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 uv run pytest -n auto --dist loadfile -m "not internet and not slow and not ollama and not docker and not guardrails_ci_skip and not ci_skip" --junitxml=test-results-unit.xml --cov --cov-report=xml --cov-report=json:coverage.json --cov-report=html --cov-report=term-missing --cov-fail-under=80
       - name: Check per-package coverage floors
         # Ratchet per area (coverage_floors.toml) so weak packages cannot hide behind the total
         run: uv run python .claude/skills/test-coverage/coverage_tool.py --json coverage.json floors
@@ -135,11 +135,11 @@ jobs:
         if: always() && (success() || failure())
         env:
           # Target, not a gate (the gate is --cov-fail-under in the test step): below it CI warns but stays green.
-          COVERAGE_TARGET: "80"
+          COVERAGE_TARGET: "85"
         run: |
           if [ -f coverage.json ]; then
             # Per-component table is informational; the total (line+branch) is what the gate decides on
-            uv run python .claude/skills/test-coverage/coverage_tool.py --json coverage.json report --gate 70 >> $GITHUB_STEP_SUMMARY
+            uv run python .claude/skills/test-coverage/coverage_tool.py --json coverage.json report --gate 80 >> $GITHUB_STEP_SUMMARY
             run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "📎 [Download coverage-reports](${run_url}) → Artifacts (htmlcov/ for per-file report)" >> $GITHUB_STEP_SUMMARY
@@ -346,7 +346,7 @@ jobs:
         id: coverage
         run: |
           if [ -f coverage.json ]; then
-            python3 .claude/skills/test-coverage/coverage_tool.py --json coverage.json report --gate 70 > coverage_comment.md
+            python3 .claude/skills/test-coverage/coverage_tool.py --json coverage.json report --gate 80 > coverage_comment.md
           else
             printf '## Code Coverage Report\n\nCoverage file not found in artifact.\n' > coverage_comment.md
           fi

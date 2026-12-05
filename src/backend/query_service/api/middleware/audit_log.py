@@ -4,6 +4,7 @@ Same implementation as the original rag_pipeline/api/middleware/audit_log.py.
 Logs every HTTP request for traceability.
 """
 
+import hashlib
 import logging
 import time
 
@@ -15,15 +16,15 @@ logger = logging.getLogger("audit")
 
 
 class AuditLogMiddleware(BaseHTTPMiddleware):
-    """Log method, path, status_code, latency_ms, and caller token hint for every request."""
+    """Log method, path, status_code, latency_ms, and caller digest for every request."""
 
     async def dispatch(self, request: Request, call_next) -> Response:
         start = time.monotonic()
         auth_header = request.headers.get("Authorization", "")
         token_hint = "anonymous"
         if auth_header.lower().startswith("bearer "):
-            raw = auth_header[7:].strip()
-            token_hint = raw[:8] + "…" if len(raw) > 8 else raw
+            # A digest lets requests of one caller be correlated without logging any part of the credential.
+            token_hint = hashlib.sha256(auth_header[7:].strip().encode()).hexdigest()[:12]
 
         response = await call_next(request)
 

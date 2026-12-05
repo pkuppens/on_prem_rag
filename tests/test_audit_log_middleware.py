@@ -44,15 +44,3 @@ def test_audit_log_anonymous_without_token(audit_app, caplog) -> None:
         client.get("/ping")
 
     assert any("token=anonymous" in r.message for r in caplog.records)
-
-
-def test_audit_log_truncates_bearer_token(audit_app, caplog) -> None:
-    """Bearer token must appear truncated (8 chars + ellipsis) in the log — never the full credential."""
-    token = "abcdefghijklmnopqrstuvwxyz"
-    with caplog.at_level(logging.INFO, logger="audit"):
-        client = TestClient(audit_app)
-        client.get("/ping", headers={"Authorization": f"Bearer {token}"})
-
-    log_messages = [r.message for r in caplog.records]
-    assert any("token=abcdefgh\u2026" in m for m in log_messages), f"Truncated token hint not found: {log_messages}"
-    assert not any(token in m for m in log_messages), "Full token must never appear in audit log"

@@ -7,6 +7,7 @@ each question, computes Precision@5, Recall@5, MRR, Hit@5.
 from __future__ import annotations
 
 import json
+import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
@@ -18,6 +19,8 @@ from backend.evaluation.metrics import (
     precision_at_k,
     recall_at_k,
 )
+from backend.retrieval.application.search_service import create_retrieval_service
+from backend.retrieval.infrastructure.vector_store_config import VectorStoreConfig
 
 
 def evaluate_retrieval(
@@ -132,5 +135,85 @@ def _default_retrieve_factory() -> Callable[[str], Callable[[str, int], list[dic
             return service.retrieve(query=query, top_k=top_k, similarity_threshold=0.0)
 
         return retrieve
+
+    return factory
+
+
+def compare_embedding_models(
+    dataset_path: str | Path,
+    corpus: str | Path,
+    models: list[str],
+    configs: list[str] | None = None,
+    top_k: int = 5,
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """Evaluate the same corpus and benchmark with several embedding models.
+
+    Each model indexes the files of ``corpus`` into its own temporary vector store, chunked as the default parameter
+    set does, so the configured store is not touched.
+
+    Args:
+        dataset_path: Path to JSON benchmark file.
+        corpus: Folder with the documents to index.
+        models: Embedding model names.
+        configs: Strategy names, as for :func:`run_evaluation`.
+        top_k: Retrieval top-k.
+
+    Returns:
+        Dict mapping model name -> report of :func:`run_evaluation`.
+
+    Raises:
+        FileNotFoundError: The dataset or corpus does not exist, or the corpus holds no files.
+    """
+    if not Path(dataset_path).exists():
+        raise FileNotFoundError(f"Dataset not found: {dataset_path}")
+    files = sorted(f for f in Path(corpus).rglob("*") if f.is_file())
+    if not files:
+        raise FileNotFoundError(f"No documents found in corpus: {corpus}")
+
+    reports = {}
+    for model in models:
+        # Chroma keeps its files open on Windows, so removing the folder is best effort.
+        with tempfile.TemporaryDirectory(prefix="eval-index-", ignore_cleanup_errors=True) as folder:
+            factory = _indexed_retrieve_factory(files, model, VectorStoreConfig(persist_directory=folder, collection_name="eval"))
+            reports[model] = run_evaluation(dataset_path, configs, factory, top_k)
+    return reports
+
+
+def _indexed_retrieve_factory(
+    files: list[Path], model: str, config: VectorStoreConfig
+) -> Callable[[str], Callable[[str, int], list[dict[str, Any]]]]:
+    """Index ``files`` with ``model`` into the store of ``config`` and build retrieve functions over it."""
+    from backend.ingestion.application.ingest_service import IngestionService
+    from backend.ingestion.infrastructure.vector_store import get_vector_store_write
+    from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, get_param_set
+    from backend.rag_pipeline.utils.embedding_model_utils import get_embedding_model
+
+    params = get_param_set(DEFAULT_PARAM_SET_NAME)
+    embedder = get_embedding_model(model)
+    ingestion = IngestionService(embedding_provider=embedder, vector_store=get_vector_store_write(config))
+    for file in files:
+        ingestion.process_document_sync(
+            file,
+            embedding_model=model,
+            chunk_size=params.chunking.chunk_size,
+            chunk_overlap=params.chunking.chunk_overlap,
+        )
+
+    def factory(config_name: str) -> Callable[[str, int], list[dict[str, Any]]]:
+        ret = params.retrieval
+        service = create_retrieval_service(
+            strategy=config_name,
+            model_name=model,
+            persist_dir=str(config.persist_directory),
+            collection_name=config.collection_name,
+            hybrid_alpha=ret.hybrid_alpha,
+            use_reranker=ret.use_reranker,
+            reranker_model=ret.reranker_model,
+            use_mmr=ret.use_mmr,
+            mmr_lambda=ret.mmr_lambda,
+            rerank_candidates=ret.rerank_candidates,
+            embedding_provider=embedder,
+        )
+        return lambda query, top_k: service.retrieve(query=query, top_k=top_k, similarity_threshold=0.0)
 
     return factory

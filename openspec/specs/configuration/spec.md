@@ -56,3 +56,17 @@ Writing and searching SHALL use the vector store named by the environment, read 
 
 - **WHEN** `CHROMA_PORT` is not a number
 - **THEN** configuring the store fails with an error naming the value
+
+### Requirement: The embedding model can be switched
+
+`EMBEDDING_MODEL` SHALL select one embedding model for upload and questions, stored in a collection of its own.
+
+#### Scenario: Selected model
+
+- **WHEN** `EMBEDDING_MODEL` is set
+- **THEN** every parameter set names that model and the collection name includes it
+
+#### Scenario: No selection
+
+- **WHEN** `EMBEDDING_MODEL` is not set
+- **THEN** parameter sets keep their own models and the collection name is unchanged

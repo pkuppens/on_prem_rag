@@ -36,3 +36,18 @@ and SHALL report precision, recall, mean reciprocal rank and hit rate per strate
 
 - **WHEN** the benchmark file does not exist
 - **THEN** the command fails with a message naming it
+
+### Requirement: Comparing embedding models
+
+`evaluate-rag` SHALL compare several embedding models on one corpus and benchmark, without changing the configured
+vector store.
+
+#### Scenario: Comparison
+
+- **WHEN** several embedding models and a corpus folder are given
+- **THEN** the report, the table and the history list the metrics per model and strategy
+
+#### Scenario: Empty corpus
+
+- **WHEN** the corpus folder holds no documents
+- **THEN** the command fails with a message naming it

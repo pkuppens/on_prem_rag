@@ -91,6 +91,19 @@ uv run evaluate-rag --dataset path/to/benchmark.json --output results/eval
 uv run evaluate-rag --dataset benchmark.json --configs dense hybrid
 ```
 
+### Comparing embedding models
+
+```bash
+uv run evaluate-rag --dataset path/to/benchmark.json --corpus path/to/documents \
+  --embedding-models sentence-transformers/all-MiniLM-L6-v2 BAAI/bge-small-en-v1.5
+```
+
+Each model indexes the corpus into its own temporary store, so the configured store is untouched. The report is keyed by
+model, the table gets a model column and the history gets one row per model and strategy under one run id.
+
+To run the application with a model, set `EMBEDDING_MODEL`. It replaces the model of every parameter set and uses a
+collection of its own, so documents must be uploaded again after switching.
+
 ### Output
 
 - `{output}.json`: Full results with per-query and aggregate metrics per config

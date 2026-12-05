@@ -3,8 +3,19 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _default_collection_name() -> str:
+    """``CHROMA_COLLECTION``, with a part naming the model when ``EMBEDDING_MODEL`` is set.
+
+    Vectors of different embedding models cannot be compared, so each selected model gets its own collection.
+    """
+    name = os.getenv("CHROMA_COLLECTION", "documents")
+    model = os.getenv("EMBEDDING_MODEL")
+    return f"{name}.{re.sub(r'[^A-Za-z0-9]+', '-', model).strip('-')}" if model else name
 
 
 @dataclass
@@ -26,7 +37,7 @@ class VectorStoreConfig:
     persist_directory: str | Path = field(
         default_factory=lambda: os.getenv("CHROMA_PERSIST_DIR") or os.getenv("PERSIST_DIRECTORY") or "data/chroma"
     )
-    collection_name: str = field(default_factory=lambda: os.getenv("CHROMA_COLLECTION", "documents"))
+    collection_name: str = field(default_factory=_default_collection_name)
 
     def __post_init__(self):
         """Convert persist_directory to Path if it's a string."""

@@ -22,6 +22,7 @@ import os
 from collections.abc import Generator
 from typing import Any
 
+from backend.llm_gateway.domain.value_objects import ModelNotFoundError
 from backend.query_service.application.answer_formatter import AnswerFormatter
 from backend.query_service.application.prompt_builder import PromptBuilder
 from backend.query_service.domain.aggregates import Conversation
@@ -133,6 +134,8 @@ class QueryOrchestrator(IQueryOrchestrator):
 
             return answer.to_dict()
 
+        except ModelNotFoundError:
+            raise  # the API answers this one with remediation steps
         except Exception as e:
             logger.error("Error during question answering", question=question, error=str(e))
             raise RuntimeError(f"Failed to answer question: {str(e)}") from e
@@ -229,6 +232,8 @@ class QueryOrchestrator(IQueryOrchestrator):
 
             return answer.strip()
 
+        except ModelNotFoundError:
+            raise  # the API answers this one with remediation steps
         except Exception as e:
             logger.error("Error during answer generation", question=question, error=str(e))
             raise RuntimeError(f"Failed to generate answer: {str(e)}") from e

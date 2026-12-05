@@ -22,8 +22,8 @@ llm_gateway = 77
 medical_agents = 48
 memory = 76
 privacy_guard = 57
-query_service = 85
-retrieval = 73
+query_service = 86
+retrieval = 74
 shared = 100
 stt = 79
 streamlit_app = 100
@@ -31,7 +31,7 @@ streamlit_app = 100
 "rag_pipeline.config" = 51
 "rag_pipeline.core" = 74
 "rag_pipeline.services" = 76
-"rag_pipeline.utils" = 88
+"rag_pipeline.utils" = 92
 
 # Per-file floors for the weakest files in priority packages (dotted path below src/backend).
 [files]

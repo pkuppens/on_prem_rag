@@ -31,7 +31,7 @@ Updated: 2026-12-04
 | ID | Statement (summary) | Parent UR | EPIC / FEAT (typical) | Design refs | Validation ID | Evidence (initial) |
 |----|---------------------|-----------|------------------------|-------------|---------------|---------------------|
 | SR-001 | Ingestion (upload, URL) | UR-001 | FEAT-001 | [SYSTEM_REQUIREMENTS.md#sr-001--document-ingestion](SYSTEM_REQUIREMENTS.md#sr-001--document-ingestion) | VAL-SR-001 | Pytest ingest; MVP step 1 |
-| SR-002 | Q&A with source references | UR-002 | FEAT-001 | SR-002 | VAL-SR-002 | Pytest Q&A; MVP step 2 |
+| SR-002 | Q&A with source references | UR-002 | FEAT-001 | SR-002 | VAL-SR-002 | [question-answering spec](../../openspec/specs/question-answering/spec.md); MVP step 2 |
 | SR-003 | Configurable retrieval modes | UR-002 | FEAT-001, FEAT-003 | SR-003 | VAL-SR-003 | Retrieval strategy tests; eval CLI |
 | SR-004 | Versioned HTTP API | UR-002, UR-003 | FEAT-001 | [API_V1_SPEC.md](../technical/API_V1_SPEC.md) | VAL-SR-004 | Contract/API tests; OpenAPI |
 | SR-005 | Persistence of artefacts | UR-001 | FEAT-001, FEAT-005 | [VECTOR_STORE.md](../technical/VECTOR_STORE.md) | VAL-SR-005 | Integration tests; deployment volumes |

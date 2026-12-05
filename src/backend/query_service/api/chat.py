@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend.query_service.adapters.audit import AuditTrailAdapter
+from backend.query_service.adapters.privacy_guard import redact_for_cloud
 from backend.query_service.application.query_orchestrator import QueryOrchestrator, new_query_id
 from backend.rag_pipeline.config.llm_config import get_llm_config
 from backend.rag_pipeline.core.llm_providers import ModelNotFoundError
@@ -24,7 +25,7 @@ from .metrics import get_metrics
 logger = StructuredLogger(__name__)
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
 
-orchestrator = QueryOrchestrator(audit_trail=AuditTrailAdapter())
+orchestrator = QueryOrchestrator(audit_trail=AuditTrailAdapter(), prompt_filter=redact_for_cloud)
 
 
 class ChatMessage(BaseModel):

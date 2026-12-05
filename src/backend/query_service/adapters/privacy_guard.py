@@ -6,13 +6,34 @@ BC types (AnonymizedText, PIIDetection) and converts results back.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
+from backend.llm_gateway.infrastructure.config import CLOUD_BACKENDS, get_llm_config
 from backend.privacy_guard.domain.value_objects import AnonymizedText, CloudSafety, PIICategory, PIIType, hash_text
 from backend.query_service.ports.privacy import IPrivacySanitizer
+from backend.rag_pipeline.utils.logging import StructuredLogger
 
 # Re-export for convenience
-__all__ = ["PrivacyGuardAdapter"]
+__all__ = ["PrivacyGuardAdapter", "redact_for_cloud"]
+
+logger = StructuredLogger(__name__)
+
+
+def redact_for_cloud(prompt: str) -> str:
+    """Replace detected PII in a prompt that is about to leave the premises (ADR 0001).
+
+    Applies when ``LLM_BACKEND`` is a cloud backend, unless ``PII_REDACTION_ENABLED=false``. Detection is by pattern
+    (see ``privacy_guard``), so it does not find everything; a name without a title is not recognised.
+    """
+    if os.getenv("PII_REDACTION_ENABLED", "true").strip().lower() in ("0", "false", "no"):
+        return prompt
+    if get_llm_config().backend not in CLOUD_BACKENDS:
+        return prompt
+    redacted, found = PrivacyGuardAdapter().sanitize(prompt)
+    if found["pii_detected"]:
+        logger.info("PII redacted before the cloud model", count=found["pii_detected"])
+    return redacted
 
 
 class PrivacyGuardAdapter(IPrivacySanitizer):

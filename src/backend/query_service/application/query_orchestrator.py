@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import os
 import uuid
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from typing import Any
 
 from backend.llm_gateway.domain.value_objects import ModelNotFoundError
@@ -70,6 +70,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         access_control: IAccessControlCheck | None = None,
         privacy_sanitizer: IPrivacySanitizer | None = None,
         audit_trail: IAuditTrail | None = None,
+        prompt_filter: Callable[[str], str] | None = None,
     ) -> None:
         """Initialize the orchestrator with port-based dependencies.
 
@@ -83,6 +84,7 @@ class QueryOrchestrator(IQueryOrchestrator):
             access_control: Optional port to Access Control BC.
             privacy_sanitizer: Optional port to Privacy Guard BC.
             audit_trail: Optional port to Audit Trail BC.
+            prompt_filter: Applied to every prompt before it goes to the language model.
         """
         self._retrieval = retrieval_service or self._create_default_retrieval()
         self._llm = completion_service or self._create_default_llm()
@@ -91,6 +93,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         self._access_control = access_control
         self._privacy = privacy_sanitizer
         self._audit = audit_trail
+        self._prompt_filter = prompt_filter or (lambda prompt: prompt)
 
     # --- Public API (IQueryOrchestrator implementation) ---
 
@@ -239,7 +242,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         query_id = query_id or new_query_id()
         try:
             prompt = self._prompt_builder.build_qa_prompt(question, context_chunks, conversation_history)
-            answer = self._llm.generate(prompt)
+            answer = self._llm.generate(self._prompt_filter(prompt))
 
             logger.info(
                 "Generated answer",
@@ -294,7 +297,8 @@ class QueryOrchestrator(IQueryOrchestrator):
         query_id = new_query_id()
         self._audit_question(query_id, question)
         try:
-            answer = self._llm.generate(self._prompt_builder.build_direct_prompt(question, conversation_history)).strip()
+            prompt = self._prompt_builder.build_direct_prompt(question, conversation_history)
+            answer = self._llm.generate(self._prompt_filter(prompt)).strip()
         except Exception as e:
             self._audit_error(query_id, e, "generation")
             raise
@@ -395,7 +399,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         """Stream the answer to ``prompt`` and record it, or why it stayed incomplete."""
         parts: list[str] = []
         try:
-            for token in self._llm.generate_stream(prompt):
+            for token in self._llm.generate_stream(self._prompt_filter(prompt)):
                 parts.append(token)
                 yield token
         except NotImplementedError:

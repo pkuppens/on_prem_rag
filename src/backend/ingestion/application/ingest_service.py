@@ -4,9 +4,7 @@ Replaces ``DocumentProcessingService`` from the legacy rag_pipeline.
 Coordinates document loading, chunking, embedding, and vector store storage
 while emitting progress events via the ``ProgressNotifier``.
 
-Uses domain port interfaces for all external dependencies:
-- ``IDocumentLoader`` → ``IngestionDocument`` objects
-- ``IChunker`` → ``Chunk`` objects
+The pipeline produces ``IngestionDocument`` and ``Chunk`` objects, and depends on these ports:
 - ``EmbeddingProvider`` → embedding vectors
 - ``IVectorStoreWrite`` → persistent storage
 """

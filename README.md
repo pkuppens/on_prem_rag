@@ -12,7 +12,7 @@ _Talk with your documents and data using LLMs without Cloud privacy and confiden
 
 A production-ready RAG system designed for **regulated environments where data cannot leave the premises**. Built with healthcare compliance in mind, this on-premises Retrieval-Augmented Generation solution lets clinicians and staff query documents and databases using Large Language Models (LLMs) without exposing patient data to the cloud.
 
-Data stays on your infrastructure. The system supports GDPR, NEN 7510 (Dutch healthcare information security), and HIPAA-aware deployments. Every answer includes source attribution so clinicians can verify where information comes from—supporting clinical decision-making and audit requirements.
+Data stays on your infrastructure. The design targets GDPR, NEN 7510 (Dutch healthcare information security) and HIPAA-aware deployments; the query service does not yet enforce authentication or access control ([what is active today](docs/technical/SECURITY.md#what-is-active-on-the-query-path)). Every answer includes source attribution so clinicians can verify where information comes from—supporting clinical decision-making and audit requirements.
 
 The architecture embraces the **Model‑Context‑Protocol (MCP)** for standardized context exchange between components. Organizations can run document analysis, natural-language querying, and database lookups entirely on-premises.
 
@@ -293,7 +293,8 @@ capabilities are planned for later phases.
 ### Authentication Service
 
 A lightweight authentication microservice (`auth_service`) handles username/password
-registration and login while exposing placeholder OAuth2 endpoints for Google and Outlook.
+registration and login, and sign-in through Google or Microsoft when configured. It runs on its own: the query service
+does not require its tokens yet.
 Start it with:
 
 ```bash

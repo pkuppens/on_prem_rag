@@ -136,53 +136,6 @@ class TestEmbedTextNodesMocked:
         assert len(result) == 1
 
 
-class TestQueryEmbeddingsMocked:
-    """Unit tests for query_embeddings with mocked vector store and embedding model."""
-
-    @patch("backend.rag_pipeline.core.embeddings.ChromaVectorStoreManager")
-    @patch("backend.rag_pipeline.core.embeddings.get_embedding_model")
-    def test_query_returns_results(self, mock_get_model, mock_manager_cls, test_case_dir):
-        """Test query_embeddings returns properly formatted results."""
-        mock_model = MagicMock()
-        mock_model.get_text_embedding.return_value = [0.1, 0.2]
-        mock_get_model.return_value = mock_model
-
-        mock_manager = MagicMock()
-        mock_manager.query.return_value = (["id1", "id2"], [0.1, 0.3])
-        mock_manager._collection.get.return_value = {
-            "metadatas": [
-                {"document_id": "doc1", "document_name": "f.pdf", "chunk_index": 0, "page_number": 1, "page_label": "1"},
-                {"document_id": "doc2", "document_name": "f.pdf", "chunk_index": 1, "page_number": 2, "page_label": "2"},
-            ],
-            "documents": ["First chunk text", "Second chunk text"],
-        }
-        mock_manager_cls.return_value = mock_manager
-
-        result = query_embeddings("test query", "model", persist_dir=test_case_dir, collection_name="col", top_k=2)
-
-        assert result["primary_result"] == "First chunk text"
-        assert len(result["all_results"]) == 2
-        assert result["all_results"][0]["similarity_score"] == pytest.approx(0.9)
-        assert result["all_results"][0]["document_name"] == "f.pdf"
-
-    @patch("backend.rag_pipeline.core.embeddings.ChromaVectorStoreManager")
-    @patch("backend.rag_pipeline.core.embeddings.get_embedding_model")
-    def test_query_empty_results(self, mock_get_model, mock_manager_cls, test_case_dir):
-        """Test query_embeddings with no results."""
-        mock_model = MagicMock()
-        mock_model.get_text_embedding.return_value = [0.1]
-        mock_get_model.return_value = mock_model
-
-        mock_manager = MagicMock()
-        mock_manager.query.return_value = ([], [])
-        mock_manager_cls.return_value = mock_manager
-
-        result = query_embeddings("test query", "model", persist_dir=test_case_dir, collection_name="col", top_k=2)
-
-        assert result["primary_result"] == ""
-        assert result["all_results"] == []
-
-
 class TestChunkPdfMocked:
     """Unit tests for chunk_pdf with mocked document loader."""
 

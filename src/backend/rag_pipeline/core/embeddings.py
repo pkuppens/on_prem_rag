@@ -40,6 +40,7 @@ from backend.rag_pipeline.core.chunking import ChunkingResult, chunk_documents
 from backend.rag_pipeline.core.document_loader import DocumentLoader
 from backend.rag_pipeline.core.vector_store import ChromaVectorStoreManager, get_vector_store_manager
 from backend.rag_pipeline.utils.embedding_model_utils import get_embedding_model
+from backend.retrieval.infrastructure.vector_store import get_vector_store_read
 
 from ..utils.logging import StructuredLogger
 
@@ -159,36 +160,9 @@ def query_embeddings(
     embed_model = get_embedding_model(model_name)
     query_embedding = embed_model.get_text_embedding(query)
 
-    # Query the vector store using proper config
+    # The retrieval adapter returns each chunk with its own score, best first.
     config = VectorStoreConfig(persist_directory=persist_dir, collection_name=collection_name)
-    manager = ChromaVectorStoreManager(config)
-
-    # Use the correct query method signature
-    ids, distances = manager.query(query_embedding, top_k)
-
-    # Get full results with metadata from the collection directly
-    if ids:
-        results = manager._collection.get(ids=ids, include=["documents", "metadatas"])
-
-        formatted_results = []
-        for i, doc_id in enumerate(ids):
-            metadata = results["metadatas"][i] if results["metadatas"] and i < len(results["metadatas"]) else {}
-            document_text = results["documents"][i] if results["documents"] and i < len(results["documents"]) else ""
-
-            formatted_results.append(
-                {
-                    "text": document_text,
-                    "similarity_score": 1 - distances[i],  # Convert distance to similarity
-                    "document_id": metadata.get("document_id", "unknown"),
-                    "document_name": metadata.get("document_name", "unknown"),
-                    "chunk_index": metadata.get("chunk_index", "unknown"),
-                    "record_id": doc_id,
-                    "page_number": metadata.get("page_number", "unknown"),
-                    "page_label": metadata.get("page_label", "unknown"),
-                }
-            )
-    else:
-        formatted_results = []
+    formatted_results = get_vector_store_read(config).search(query_embedding, top_k)
 
     # Set primary result to the first result's text, or empty if no results
     primary_result = formatted_results[0]["text"] if formatted_results else ""

@@ -17,7 +17,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from .database import SessionLocal, init_db
 from .models import Session as DBSession
 from .models import User
-from .schemas import TokenOut, UserCreate, UserOut
+from .roles import may_manage_users, parse_roles, validate_roles
+from .schemas import AdminUserCreate, RolesUpdate, TokenOut, UserCreate, UserOut
 
 ACCESS_TIMEOUT = timedelta(minutes=30)
 SERVER_DEBUG = os.getenv("SERVER_DEBUG", "False").lower() == "true"
@@ -177,6 +178,72 @@ def logout(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)) -
 @app.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_user)) -> User:
     return current_user
+
+
+def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    if not may_manage_users(current_user.roles or ""):
+        raise HTTPException(status_code=403, detail="Only an administrator may manage users")
+    return current_user
+
+
+def _checked_roles(text: str) -> str:
+    names = parse_roles(text)
+    problem = validate_roles(names)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+    return ",".join(dict.fromkeys(names))
+
+
+def _user_or_404(db: Session, user_id: int) -> User:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="No such user")
+    return user
+
+
+def _must_keep_an_admin(db: Session, user: User, new_roles: str | None) -> None:
+    """Refuse a change that would leave no user able to manage users."""
+    others = [u for u in db.query(User).filter(User.id != user.id).all() if may_manage_users(u.roles or "")]
+    if not others and (new_roles is None or not may_manage_users(new_roles)):
+        raise HTTPException(status_code=409, detail="This would leave no administrator")
+
+
+@app.get("/admin/users", response_model=list[UserOut])
+def admin_list_users(db: Session = Depends(get_db), _: User = Depends(require_admin)) -> list[User]:
+    return db.query(User).order_by(User.id).all()
+
+
+@app.post("/admin/users", response_model=UserOut, status_code=201)
+def admin_create_user(user_in: AdminUserCreate, db: Session = Depends(get_db), _: User = Depends(require_admin)) -> User:
+    roles = _checked_roles(user_in.roles)
+    if db.query(User).filter(User.username == user_in.username).first():
+        raise HTTPException(status_code=400, detail="Username already registered")
+    user = User(username=user_in.username, email=user_in.email, password_hash=get_password_hash(user_in.password), roles=roles)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@app.put("/admin/users/{user_id}/roles", response_model=UserOut)
+def admin_set_roles(user_id: int, update: RolesUpdate, db: Session = Depends(get_db), _: User = Depends(require_admin)) -> User:
+    user = _user_or_404(db, user_id)
+    roles = _checked_roles(update.roles)
+    _must_keep_an_admin(db, user, roles)
+    user.roles = roles
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@app.delete("/admin/users/{user_id}", status_code=204)
+def admin_delete_user(user_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)) -> None:
+    user = _user_or_404(db, user_id)
+    _must_keep_an_admin(db, user, None)
+    for session in list(user.sessions):
+        db.delete(session)
+    db.delete(user)
+    db.commit()
 
 
 def sign_in_external_user(db: Session, user_info: dict) -> dict:

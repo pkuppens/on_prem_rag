@@ -32,6 +32,7 @@ drop a row when it triages the code.
 | [document-ingestion](specs/document-ingestion/spec.md) | SR-001, SR-005, SSR-DOC-001 | #266 |
 | [authentication](specs/authentication/spec.md) | SR-007, SSR-AUTH-001 | #264 |
 | `access-control` | SR-011, SSR-SEC-001 | #264 |
+| [user-administration](specs/user-administration/spec.md) | SR-011 | #371 |
 | `audit-logging` | SR-011 | #264 |
 | `privacy-protection` | SR-011 | #264 |
 | `guardrails` | SR-011 | #264 |

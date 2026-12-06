@@ -5,7 +5,7 @@
 # -----------------------------------------------------------------------------
 # Builder stage: install dependencies and build native extensions
 # -----------------------------------------------------------------------------
-FROM python:3.13-slim AS builder
+FROM python:3.15-slim AS builder
 
 WORKDIR /app
 
@@ -21,7 +21,7 @@ RUN uv pip install --system -e .[dev]
 # -----------------------------------------------------------------------------
 # Runtime stage: minimal image, no build-essential
 # -----------------------------------------------------------------------------
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 WORKDIR /app
 

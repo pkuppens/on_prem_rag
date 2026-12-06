@@ -16,7 +16,7 @@ from backend.query_service.api.middleware import authentication
 
 READ = [("get", "/api/v1/documents"), ("get", "/api/v1/documents/x/content"), ("get", "/api/v1/documents/tasks/x")]
 ASK = [("post", "/api/v1/qa"), ("post", "/api/v1/qa/voice"), ("post", "/api/v1/chat"), ("post", "/api/v1/chat/stream")]
-SEARCH = [("post", "/api/v1/retrieval/chunks"), ("post", "/api/v1/retrieval/conversations")]
+SEARCH = [("post", "/api/v1/retrieval/chunks")]
 WRITE = [
     ("post", "/api/v1/documents"),
     ("post", "/api/v1/documents/ingest-from-url"),

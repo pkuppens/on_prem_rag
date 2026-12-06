@@ -25,7 +25,7 @@ def client(monkeypatch):
 
 def test_exception_text_stays_on_the_server(client, caplog):
     """As an administrator I want failures without internals in responses, so callers learn nothing about the server."""
-    with patch("backend.query_service.api.query.query_service.query", side_effect=RuntimeError(SECRET)):
+    with patch("backend.query_service.api.query.create_retrieval_service", side_effect=RuntimeError(SECRET)):
         response = client.post("/api/v1/retrieval/chunks", json={"query": "x"})
 
     assert response.status_code == 500
@@ -37,7 +37,7 @@ def test_development_environment_keeps_the_detail(client, monkeypatch):
     """As a developer I want to see the failure locally, so I can fix it without reading the log."""
     monkeypatch.setenv("ENVIRONMENT", "development")
 
-    with patch("backend.query_service.api.query.query_service.query", side_effect=RuntimeError(SECRET)):
+    with patch("backend.query_service.api.query.create_retrieval_service", side_effect=RuntimeError(SECRET)):
         assert "hunter2" in client.post("/api/v1/retrieval/chunks", json={"query": "x"}).json()["detail"]
 
 
@@ -74,7 +74,7 @@ def test_failed_background_processing(client, tmp_path):
     """As a user I want a failed processing task to say so without internals."""
     with (
         patch.object(documents.file_upload_service, "update_processing_status") as update,
-        patch.object(documents.document_processing_service, "process_documents", side_effect=RuntimeError(SECRET)),
+        patch.object(documents.ingestion_service, "process_documents", side_effect=RuntimeError(SECRET)),
     ):
         asyncio.run(documents.process_async_task_documents("no-such-task", "fast"))
 

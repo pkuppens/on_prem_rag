@@ -35,8 +35,8 @@ def test_documents_route_has_no_core_embeddings_import():
 
     source = inspect.getsource(module)
     assert "from ..core.embeddings import" not in source, "documents.py must not import directly from core.embeddings"
-    assert "process_document" not in source or "DocumentProcessingService" in source, (
-        "documents.py must delegate to DocumentProcessingService, not call process_document directly"
+    assert "process_document" not in source or "IngestionService" in source, (
+        "documents.py must delegate to IngestionService, not call process_document directly"
     )
 
 
@@ -44,11 +44,11 @@ def test_documents_route_has_no_core_embeddings_import():
 async def test_upload_triggers_service_background_task(tmp_path):
     """As a user I want uploaded documents processed via the service layer,
     so architecture boundaries are maintained.
-    Technical: upload endpoint delegates background work to DocumentProcessingService.
+    Technical: upload endpoint delegates background work to IngestionService.
     Validation: New documents return 201 with created: true; background processing started.
     """
     with (
-        patch("backend.query_service.api.documents.document_processing_service") as mock_service,
+        patch("backend.query_service.api.documents.ingestion_service") as mock_service,
         patch("backend.query_service.api.documents.vector_store_manager") as mock_vsm,
     ):
         mock_service.process_document_background = AsyncMock()
@@ -88,7 +88,7 @@ async def test_upload_duplicate_returns_200_created_false():
     content = b"%PDF-1.4 duplicate-content"
     with (
         patch("backend.query_service.api.documents.vector_store_manager") as mock_vsm,
-        patch("backend.query_service.api.documents.document_processing_service") as mock_service,
+        patch("backend.query_service.api.documents.ingestion_service") as mock_service,
     ):
         mock_vsm.has_document_with_file_hash.return_value = True  # Duplicate
         mock_service.process_document_background = AsyncMock()

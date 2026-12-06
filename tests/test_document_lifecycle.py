@@ -57,7 +57,7 @@ def library(tmp_path):
         patch.object(documents, "uploaded_files_dir", uploads),
         patch.object(documents, "vector_store_manager", store),
         patch.object(documents, "file_upload_service", FileUploadService(upload_dir=uploads)),
-        patch.object(documents.document_processing_service, "_inner", ingestion),
+        patch.object(documents, "ingestion_service", ingestion),
         patch.object(progress_notifier, "notify", notify),
     ):
         client = TestClient(app, client=(f"lifecycle-{next(_hosts)}", 50000))

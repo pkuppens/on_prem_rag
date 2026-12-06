@@ -200,9 +200,8 @@ class TestChunkSearchRoute:
     @pytest.fixture
     def client(self, config):
         with (
-            patch.object(query.query_service.vector_store_manager, "config", config),
-            patch("backend.rag_pipeline.services.query_service.collection_name_for", return_value=config.collection_name),
-            patch("backend.rag_pipeline.core.embeddings.get_embedding_model", return_value=WordCountEmbedder()),
+            patch.object(query, "store_config_for", return_value=config),
+            patch("backend.rag_pipeline.utils.embedding_model_utils.get_embedding_model", return_value=WordCountEmbedder()),
         ):
             yield TestClient(app, client=(f"chunk-search-{next(_hosts)}", 50000))
 
@@ -223,7 +222,7 @@ class TestChunkSearchRoute:
     @pytest.mark.requirement("retrieval", "Chunk search without a query")
     @pytest.mark.parametrize("payload", [{}, {"query": ""}])
     def test_no_query(self, client, payload):
-        with patch.object(query.query_service, "query") as search:
+        with patch.object(query, "create_retrieval_service") as search:
             assert client.post("/api/v1/retrieval/chunks", json=payload).status_code in (400, 422)
 
         search.assert_not_called()

@@ -25,7 +25,7 @@ def _mock_llm_config():
 
 
 def test_health_v1_deep_database_error():
-    with patch("backend.query_service.api.health.get_vector_store_manager", side_effect=RuntimeError("db down")):
+    with patch("backend.query_service.api.health.get_vector_store_read", side_effect=RuntimeError("db down")):
         response = client.get("/api/v1/health?deep=true")
     assert response.status_code == 200
     data = response.json()
@@ -35,7 +35,7 @@ def test_health_v1_deep_database_error():
 
 def test_health_v1_deep_llm_exception():
     with (
-        patch("backend.query_service.api.health.get_vector_store_manager"),
+        patch("backend.query_service.api.health.get_vector_store_read"),
         patch("backend.query_service.api.health.get_llm_config", _mock_llm_config),
         patch("backend.query_service.api.health.get_llm_provider_from_env", side_effect=RuntimeError("llm down")),
     ):
@@ -56,7 +56,7 @@ def test_health_v1_deep_vector_store_error():
         raise RuntimeError("vector down")
 
     with (
-        patch("backend.query_service.api.health.get_vector_store_manager", side_effect=vsm_side_effect),
+        patch("backend.query_service.api.health.get_vector_store_read", side_effect=vsm_side_effect),
         patch("backend.query_service.api.health.get_llm_config", _mock_llm_config),
         patch("backend.query_service.api.health.get_llm_provider_from_env") as mock_provider,
     ):

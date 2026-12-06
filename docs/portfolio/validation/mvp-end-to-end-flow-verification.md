@@ -28,7 +28,7 @@ Copy this file to `tmp/validation-YYYYMMDD-mvp-flow.md` for a run, or save a fil
 
 ## Step 1 — Document upload
 
-1. Open the React UI (or Chainlit) at the configured URL.
+1. Open the React UI at the configured URL.
 2. Upload a PDF.
 3. Wait until ingestion completes (progress via WebSocket if applicable).
 

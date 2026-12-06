@@ -91,6 +91,8 @@ py-modules = ["test_calendar_credentials", "test_mcp_calendar_client", "test_app
 start-backend = "backend.rag_pipeline.api.app:start_server"
 # Start the authentication microservice
 start-auth = "backend.auth_service.main:start_server"
+# Create the first administrator of the auth service
+create-admin = "backend.auth_service.cli:main"
 # Start the test application for authentication testing
 start-test-app = "test_app:start_server"
 # Upload local files via CLI

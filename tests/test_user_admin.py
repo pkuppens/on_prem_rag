@@ -11,8 +11,6 @@ from backend.auth_service.database import Base
 from backend.auth_service.main import app, get_db, get_password_hash
 from backend.auth_service.models import User
 
-CAPABILITY = "user-administration"
-
 
 @pytest.fixture
 def db_factory(monkeypatch):
@@ -59,7 +57,7 @@ def admin(client, db_factory):
     return sign_in(client, "ada")
 
 
-@pytest.mark.requirement(CAPABILITY, "Only administrators")
+@pytest.mark.requirement("user-administration", "Only administrators")
 @pytest.mark.parametrize("roles", ["user", "gp", "patient", "auditor"])
 def test_other_roles_get_403(client, db_factory, roles):
     add_user(db_factory, "bob", roles)
@@ -70,18 +68,18 @@ def test_other_roles_get_403(client, db_factory, roles):
     assert client.delete("/admin/users/1", headers=headers).status_code == 403
 
 
-@pytest.mark.requirement(CAPABILITY, "Only administrators")
+@pytest.mark.requirement("user-administration", "Only administrators")
 def test_no_token_gets_401(client):
     assert client.get("/admin/users").status_code == 401
 
 
-@pytest.mark.requirement(CAPABILITY, "Administrator who is also a care provider")
+@pytest.mark.requirement("user-administration", "Administrator who is also a care provider")
 def test_admin_with_several_roles(client, db_factory):
     add_user(db_factory, "dr", "gp,admin")
     assert client.get("/admin/users", headers=sign_in(client, "dr")).status_code == 200
 
 
-@pytest.mark.requirement(CAPABILITY, "Create a user")
+@pytest.mark.requirement("user-administration", "Create a user")
 def test_create_user_with_roles(client, admin):
     r = client.post("/admin/users", json={"username": "gina", "password": "pw", "roles": "gp"}, headers=admin)
     assert r.status_code == 201 and r.json()["roles"] == "gp" and "password" not in r.text
@@ -90,7 +88,7 @@ def test_create_user_with_roles(client, admin):
     assert again.status_code == 400
 
 
-@pytest.mark.requirement(CAPABILITY, "Change roles")
+@pytest.mark.requirement("user-administration", "Change roles")
 def test_change_roles_takes_effect_at_once(client, db_factory, admin):
     uid = add_user(db_factory, "gina", "user")
     gina = sign_in(client, "gina")
@@ -100,7 +98,7 @@ def test_change_roles_takes_effect_at_once(client, db_factory, admin):
     assert client.get("/admin/users", headers=gina).status_code == 200
 
 
-@pytest.mark.requirement(CAPABILITY, "Invalid roles")
+@pytest.mark.requirement("user-administration", "Invalid roles")
 @pytest.mark.parametrize("roles", ["wizard", "", "gp,wizard", "auditor,gp"])
 def test_invalid_roles_are_refused(client, db_factory, admin, roles):
     uid = add_user(db_factory, "gina", "user")
@@ -109,7 +107,7 @@ def test_invalid_roles_are_refused(client, db_factory, admin, roles):
     assert client.post("/admin/users", json=new, headers=admin).status_code == 422
 
 
-@pytest.mark.requirement(CAPABILITY, "Delete a user")
+@pytest.mark.requirement("user-administration", "Delete a user")
 def test_delete_user_ends_sessions(client, db_factory, admin):
     uid = add_user(db_factory, "gina", "gp")
     gina = sign_in(client, "gina")
@@ -118,7 +116,7 @@ def test_delete_user_ends_sessions(client, db_factory, admin):
     assert client.delete(f"/admin/users/{uid}", headers=admin).status_code == 404
 
 
-@pytest.mark.requirement(CAPABILITY, "The last administrator stays")
+@pytest.mark.requirement("user-administration", "The last administrator stays")
 def test_last_admin_cannot_be_removed(client, db_factory, admin):
     me = client.get("/me", headers=admin).json()["id"]
     assert client.delete(f"/admin/users/{me}", headers=admin).status_code == 409
@@ -128,7 +126,7 @@ def test_last_admin_cannot_be_removed(client, db_factory, admin):
     assert other
 
 
-@pytest.mark.requirement(CAPABILITY, "First administrator")
+@pytest.mark.requirement("user-administration", "First administrator")
 def test_create_admin_command(client, db_factory):
     assert "Created" in create_admin("ada", "secret")
     assert client.post("/login", json={"username": "ada", "password": "secret"}).status_code == 200

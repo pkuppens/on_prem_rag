@@ -11,7 +11,7 @@ from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, g
 from backend.rag_pipeline.utils.logging import StructuredLogger
 
 from .metrics import get_metrics
-from .permissions import MAY_ASK, MAY_READ
+from .permissions import MAY_READ
 
 logger = StructuredLogger(__name__)
 router = APIRouter(prefix="/api/v1/retrieval", tags=["retrieval"])

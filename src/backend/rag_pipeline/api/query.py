@@ -7,13 +7,11 @@ compatibility during the Query Service BC migration.
 from backend.query_service.api.query import (  # noqa: F401
     QueryRequest,
     query_documents,
-    query_service,
     router,
 )
 
 __all__ = [
     "QueryRequest",
     "query_documents",
-    "query_service",
     "router",
 ]

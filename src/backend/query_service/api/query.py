@@ -9,17 +9,14 @@ from pydantic import BaseModel
 
 from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, get_param_set
 from backend.rag_pipeline.utils.logging import StructuredLogger
+from backend.rag_pipeline.config.model_store import store_config_for
+from backend.retrieval import create_retrieval_service
 
 from .metrics import get_metrics
 from .permissions import MAY_READ
 
 logger = StructuredLogger(__name__)
 router = APIRouter(prefix="/api/v1/retrieval", tags=["retrieval"])
-
-# Initialize QueryService from the old service location (will become a shim)
-from backend.rag_pipeline.services.query_service import QueryService
-
-query_service = QueryService()
 
 
 class QueryRequest(BaseModel):
@@ -41,8 +38,15 @@ async def query_documents(payload: QueryRequest) -> dict:
 
     try:
         get_metrics().record_query()
-        results = query_service.query(payload.query, params.embedding.model_name, top_k)
-        return results
+        store = store_config_for(params.embedding.model_name)  # the vectors of this model only
+        service = create_retrieval_service(
+            strategy="dense",
+            model_name=params.embedding.model_name,
+            persist_dir=str(store.persist_directory),
+            collection_name=store.collection_name,
+        )
+        chunks = service.retrieve(payload.query, top_k=top_k)
+        return {"primary_result": chunks[0]["text"] if chunks else "", "all_results": chunks}
     except Exception as e:
         logger.error("Error during query", query=payload.query, error=str(e))
         raise HTTPException(status_code=500, detail=f"Error during query: {str(e)}") from e

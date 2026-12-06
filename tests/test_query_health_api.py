@@ -28,7 +28,7 @@ def dependencies(*, store_error: str | None = None, llm_healthy: bool = True, ll
     provider = MagicMock()
     provider.health_check = AsyncMock(return_value=llm_healthy)
     with (
-        patch(f"{_HEALTH}.get_vector_store_manager", side_effect=RuntimeError(store_error) if store_error else None),
+        patch(f"{_HEALTH}.get_vector_store_read", side_effect=RuntimeError(store_error) if store_error else None),
         patch(
             f"{_HEALTH}.get_llm_config",
             side_effect=ValueError(llm_config_error) if llm_config_error else None,

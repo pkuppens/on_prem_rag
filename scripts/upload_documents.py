@@ -19,11 +19,10 @@ from pathlib import Path
 
 import httpx
 
+from backend.ingestion.application.ingest_service import IngestionService
 from backend.rag_pipeline.config.parameter_sets import get_param_set
-from backend.rag_pipeline.core.embeddings import process_document
-from backend.rag_pipeline.core.vector_store import (
-    get_vector_store_manager,
-)
+from backend.rag_pipeline.utils.embedding_model_utils import get_embedding_model
+from backend.retrieval.infrastructure.vector_store_config import VectorStoreConfig
 from backend.shared.utils.directory_utils import (
     ensure_directory_exists,
     get_chunks_dir,
@@ -152,16 +151,13 @@ def upload_file(path: Path, upload_name: str, api_url: str, params_name: str) ->
             raise UploadError(f"{path}: {resp.status_code} {resp.text}")
 
 
-vector_store_manager = get_vector_store_manager()
-
-
 def clear_backend() -> None:
     """Remove uploaded files and database directories."""
     for directory in [
         get_uploaded_files_dir(),
         get_chunks_dir(),
         get_database_dir(),
-        vector_store_manager.config.persist_directory,
+        VectorStoreConfig().persist_directory,
     ]:
         if directory.exists():
             shutil.rmtree(directory, ignore_errors=True)
@@ -179,11 +175,12 @@ def process_local_file(path: Path, upload_name: str, params_name: str, upload_on
         return
 
     params = get_param_set(params_name)
-    process_document(
+    store = VectorStoreConfig()
+    IngestionService(embedding_provider=get_embedding_model(params.embedding.model_name)).process_document_sync(  # type: ignore[arg-type]
         dest,
-        params.embedding.model_name,
-        persist_dir=vector_store_manager.config.persist_directory,
-        collection_name=vector_store_manager.config.collection_name,
+        embedding_model=params.embedding.model_name,
+        persist_dir=store.persist_directory,
+        collection_name=store.collection_name,
         chunk_size=params.chunking.chunk_size,
         chunk_overlap=params.chunking.chunk_overlap,
         deduplicate=False,

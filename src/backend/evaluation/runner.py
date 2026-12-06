@@ -111,7 +111,7 @@ def _default_retrieve_factory() -> Callable[[str], Callable[[str, int], list[dic
     def factory(config_name: str) -> Callable[[str, int], list[dict[str, Any]]]:
         from backend.rag_pipeline.config.model_store import store_config_for
         from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, get_param_set
-        from backend.rag_pipeline.core.retrieval import create_retrieval_service
+        from backend.retrieval import create_retrieval_service
 
         params = get_param_set(DEFAULT_PARAM_SET_NAME)
         model_name = params.embedding.model_name

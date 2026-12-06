@@ -19,11 +19,11 @@ from pydantic import BaseModel, Field, HttpUrl
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from backend.ingestion.application.file_upload_service import is_plain_filename
+from backend.ingestion.application.ingest_service import IngestionService
 from backend.ingestion.infrastructure.url_fetch import BlockedUrlError, get_public_url
 from backend.ingestion.infrastructure.vector_store import get_vector_store_write
 from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, PARAMETER_SETS, RAGParams, get_param_set
 from backend.rag_pipeline.models.document_models import ProcessingStatus, UploadResponse
-from backend.rag_pipeline.services.document_processing_service import DocumentProcessingService
 from backend.rag_pipeline.services.file_upload_service import FileUploadService
 from backend.rag_pipeline.utils.docx_utils import extract_and_clean_docx
 from backend.rag_pipeline.utils.logging import StructuredLogger
@@ -45,7 +45,8 @@ router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
 uploaded_files_dir = get_uploaded_files_dir()
 ensure_directory_exists(uploaded_files_dir)
 vector_store_manager = get_vector_store_write()
-document_processing_service = DocumentProcessingService()
+# No provider or store injected: the service embeds with the model of each upload's parameter set, into that model's collection.
+ingestion_service = IngestionService()
 file_upload_service = FileUploadService()
 
 
@@ -53,7 +54,7 @@ def _store_for(model: str):
     """The store of ``model``. The default model lives in ``vector_store_manager``, any other in a collection of its own."""
     if model == PARAMETER_SETS[DEFAULT_PARAM_SET_NAME].embedding.model_name:
         return vector_store_manager
-    return document_processing_service.store_for(model)
+    return ingestion_service.store_for(model)
 
 
 def _stores_of_all_models() -> list:
@@ -64,8 +65,8 @@ def _stores_of_all_models() -> list:
 
 
 async def process_document_background(file_path, filename: str, params_name: str) -> None:
-    """Delegate background document processing to DocumentProcessingService."""
-    await document_processing_service.process_document_background(file_path, filename, params_name)
+    """Process one uploaded document and count it."""
+    await ingestion_service.process_document_background(file_path, filename, params_name)
     get_metrics().record_ingestion()
 
 
@@ -262,7 +263,7 @@ async def process_async_task_documents(task_id: str, params_name: str) -> None:
         if not file_paths:
             raise ValueError("No files found in task directory")
 
-        results = await document_processing_service.process_documents(task_id, file_paths, params_name)
+        results = await ingestion_service.process_documents(task_id, file_paths, params_name)
 
         if results["failed_files"] == 0:
             file_upload_service.update_processing_status(

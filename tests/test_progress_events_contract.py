@@ -123,3 +123,45 @@ def test_unknown_message_keeps_the_connection(progress, message):
         socket.send_text(message)
 
         ready(socket)
+
+
+def _auth_service(monkeypatch, valid_token: str | None):
+    """Play the auth service: it knows ``valid_token`` only."""
+    import httpx
+
+    from backend.query_service.api.middleware import authentication
+
+    real = httpx.AsyncClient
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        ok = valid_token is not None and request.headers.get("Authorization") == f"Bearer {valid_token}"
+        return httpx.Response(200 if ok else 401, json={"username": "u", "roles": "gp"})
+
+    monkeypatch.setenv("AUTH_REQUIRED", "true")
+    monkeypatch.setattr(authentication.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(answer)))
+
+
+@pytest.mark.requirement("progress-events", "Valid session")
+def test_valid_session_is_accepted(monkeypatch):
+    _auth_service(monkeypatch, "good")
+    with TestClient(app) as client, client.websocket_connect(f"{URL}?token=good") as socket:
+        ready(socket)
+
+
+@pytest.mark.requirement("progress-events", "Missing or invalid session")
+@pytest.mark.parametrize("query", ["", "?token=", "?token=wrong"])
+def test_missing_or_invalid_session_is_refused(monkeypatch, query):
+    from starlette.websockets import WebSocketDisconnect
+
+    _auth_service(monkeypatch, "good")
+    with TestClient(app) as client:
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect(URL + query):
+                pass
+
+
+@pytest.mark.requirement("progress-events", "Sign-in not required")
+def test_no_token_needed_without_auth_required(monkeypatch, progress):
+    monkeypatch.delenv("AUTH_REQUIRED", raising=False)
+    with progress.connect() as socket:
+        ready(socket)

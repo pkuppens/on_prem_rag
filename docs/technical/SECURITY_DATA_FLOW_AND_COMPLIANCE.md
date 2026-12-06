@@ -13,7 +13,6 @@ The diagram shows where document bytes, chunks, embeddings, and query traffic mo
 flowchart TB
   subgraph clientLayer [Client_layer]
     WebUI[React_UI]
-    ChainlitUI[Chainlit_UI]
   end
   subgraph gateway [API_layer]
     RAGAPI[FastAPI_RAG_backend]
@@ -39,7 +38,6 @@ flowchart TB
     Guard[NeMo_Guardrails]
   end
   WebUI --> RAGAPI
-  ChainlitUI --> RAGAPI
   WebUI --> AuthAPI
   RAGAPI --> Loader
   Loader --> UploadDir

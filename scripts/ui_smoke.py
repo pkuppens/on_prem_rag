@@ -4,7 +4,7 @@
 Where `e2e_smoke.py` checks the API and runs Streamlit headlessly, this script opens each UI in Chromium:
 
   1. Ollama + model + backend + LLM health   -> reuses the e2e_smoke.py checks (starts what is missing)
-  2. Streamlit chat (8501), React UI (5173), Chainlit chat (8002) -> started when not running
+  2. Streamlit chat (8501), React UI (5173) -> started when not running
   3. Playwright spec src/frontend/smoke/ui-smoke.spec.ts -> one test per demo step, screenshot per step
 
 Defects that already have an issue are listed in src/frontend/smoke/known-issues.json. Their steps are
@@ -101,7 +101,6 @@ def ui_services(args: argparse.Namespace) -> list[Service]:
             {"ON_PREM_RAG_API_URL": args.api_url},
         ),
         Service("React UI", args.frontend_url, [npm, "run", "dev", "--", "--port", "5173"], FRONTEND_DIR, {}),
-        Service("Chainlit", args.chainlit_url, ["uv", "run", "start-chat"], ROOT, {"CHAINLIT_PORT": "8002"}),
     ]
 
 
@@ -122,7 +121,6 @@ def run_playwright(args: argparse.Namespace) -> int:
         "SMOKE_API_URL": args.api_url,
         "SMOKE_FRONTEND_URL": args.frontend_url,
         "SMOKE_STREAMLIT_URL": args.streamlit_url,
-        "SMOKE_CHAINLIT_URL": args.chainlit_url,
         "SMOKE_OUT": str(SMOKE_OUT),
         "SMOKE_SAMPLE_DOC": str(SAMPLE_DOC),
         "SMOKE_SAMPLE_QUESTION": SAMPLE_QUESTION,
@@ -157,7 +155,6 @@ def main() -> int:
     parser.add_argument("--api-url", default=os.environ.get("ON_PREM_RAG_API_URL", "http://localhost:8000"))
     parser.add_argument("--frontend-url", default="http://localhost:5173")
     parser.add_argument("--streamlit-url", default="http://localhost:8501")
-    parser.add_argument("--chainlit-url", default="http://localhost:8002")
     parser.add_argument("--headed", action="store_true", help="show the browser (demo mode)")
     parser.add_argument("--grep", help="only run steps whose title matches this pattern")
     parser.add_argument("--pull", action="store_true", help="pull the LLM model when it is missing")

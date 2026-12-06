@@ -32,7 +32,6 @@ We deliberately chose open-source components (MIT, Apache 2.0) for auditability 
 graph TB
     subgraph Frontend
         React[React + MUI]
-        Chainlit[Chainlit UI]
     end
     subgraph Backend
         FastAPI[FastAPI API]
@@ -45,7 +44,6 @@ graph TB
         Ollama[Ollama]
     end
     React --> FastAPI
-    Chainlit --> FastAPI
     FastAPI --> RAG
     RAG --> ChromaDB
     RAG --> Ollama

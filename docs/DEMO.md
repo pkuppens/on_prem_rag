@@ -8,7 +8,7 @@ minutes including evaluation. Written for #88; verified against a real cold-star
 #73 (see that issue for the full verification log).
 
 For an executable walkthrough of the native (non-Docker) UIs, run `just smoke --headed`: it drives the
-React UI, Streamlit chat, Chainlit chat and API docs in a browser, with a talking point per step in
+React UI, Streamlit chat and API docs in a browser, with a talking point per step in
 [.claude/skills/smoke/SKILL.md](../.claude/skills/smoke/SKILL.md).
 
 ## Prerequisites

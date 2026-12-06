@@ -42,12 +42,11 @@ uv run mcp-calendar-server
 
 ### Source Layout (`src/`)
 
-- **backend/rag_pipeline/** — Core RAG: `api/`, `core/`, `services/`, `models/`, `config/`, `agents/`
+- **backend/rag_pipeline/** — Core RAG: `api/`, `core/`, `services/`, `models/`, `config/`
 - **backend/auth_service/** — OAuth2/JWT authentication microservice
 - **backend/access_control/** — Role-based access control
 - **backend/audit_trail/** — Audit logging
 - **backend/guardrails/** — NeMo Guardrails LLM safety
-- **backend/memory/** — Agent memory (long-term, shared) with ChromaDB
 - **backend/privacy_guard/** — PII detection
 - **backend/stt/** — Whisper speech-to-text
 - **wbso/** — R&D tax credit pipeline (calendar, session detection, SQLAlchemy ORM)

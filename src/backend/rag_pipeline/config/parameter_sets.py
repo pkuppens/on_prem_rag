@@ -320,15 +320,18 @@ PARAMETER_SETS: dict[str, RAGParams] = {
 def get_param_set(name: str) -> RAGParams:
     """Return parameter set by name with fallback to default.
 
-    ``EMBEDDING_MODEL`` replaces the embedding model of every set, so upload and questions use the same one.
+    One deployment uses one embedding model, because vectors of different models cannot be compared: every set gets
+    ``EMBEDDING_MODEL``, or the model of the default set when that is not set.
     """
 
     params = PARAMETER_SETS.get(name, PARAMETER_SETS[DEFAULT_PARAM_SET_NAME])
-    model = os.getenv("EMBEDDING_MODEL")
-    return replace(params, embedding=replace(params.embedding, model_name=model)) if model else params
+    model = os.getenv("EMBEDDING_MODEL") or PARAMETER_SETS[DEFAULT_PARAM_SET_NAME].embedding.model_name
+    if params.embedding.model_name == model:
+        return params
+    return replace(params, embedding=replace(params.embedding, model_name=model))
 
 
 def available_param_sets() -> dict[str, dict[str, Any]]:
     """Return all parameter sets as serializable dictionaries."""
 
-    return {k: v.to_dict() for k, v in PARAMETER_SETS.items()}
+    return {name: get_param_set(name).to_dict() for name in PARAMETER_SETS}

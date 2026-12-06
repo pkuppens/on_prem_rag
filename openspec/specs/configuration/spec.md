@@ -59,7 +59,8 @@ Writing and searching SHALL use the vector store named by the environment, read 
 
 ### Requirement: The embedding model can be switched
 
-`EMBEDDING_MODEL` SHALL select one embedding model for upload and questions, stored in a collection of its own.
+One deployment SHALL use one embedding model for upload and questions: `EMBEDDING_MODEL`, or the model of the default
+parameter set. It is stored in a collection of its own when selected.
 
 #### Scenario: Selected model
 
@@ -69,4 +70,9 @@ Writing and searching SHALL use the vector store named by the environment, read 
 #### Scenario: No selection
 
 - **WHEN** `EMBEDDING_MODEL` is not set
-- **THEN** parameter sets keep their own models and the collection name is unchanged
+- **THEN** every parameter set names the model of the default set and the collection name is unchanged
+
+#### Scenario: A document is found with any parameter set
+
+- **WHEN** a document is uploaded with one parameter set and a question is asked with another
+- **THEN** both use the same embedding model, so the document can be found

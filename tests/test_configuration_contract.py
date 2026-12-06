@@ -15,6 +15,7 @@ from backend.query_service.api.app import app
 from backend.rag_pipeline.config.parameter_sets import (
     DEFAULT_PARAM_SET_NAME,
     PARAMETER_SETS,
+    available_param_sets,
     get_param_set,
 )
 from backend.retrieval.infrastructure.vector_store_config import VectorStoreConfig
@@ -117,5 +118,15 @@ def test_no_embedding_model_selected(monkeypatch):
     monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
     monkeypatch.setenv("CHROMA_COLLECTION", "documents")
 
-    assert all(get_param_set(name) is params for name, params in PARAMETER_SETS.items())
+    default_model = PARAMETER_SETS["fast"].embedding.model_name
+    assert {get_param_set(name).embedding.model_name for name in PARAMETER_SETS} == {default_model}
     assert VectorStoreConfig().collection_name == "documents"
+
+
+@pytest.mark.requirement("configuration", "A document is found with any parameter set")
+def test_every_set_embeds_with_the_same_model(monkeypatch):
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    models = {name: s["embedding"]["model_name"] for name, s in available_param_sets().items()}
+    assert len(set(models.values())) == 1, models
+    # The rest of each set is untouched: only the model is shared.
+    assert get_param_set("precise").retrieval == PARAMETER_SETS["precise"].retrieval

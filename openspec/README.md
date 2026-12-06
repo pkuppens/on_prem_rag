@@ -35,8 +35,6 @@ drop a row when it triages the code.
 | `audit-logging` | SR-011 | #264 |
 | `privacy-protection` | SR-011 | #264 |
 | `guardrails` | SR-011 | #264 |
-| `agent-memory` | none yet | #267 |
-| `medical-agents` | none yet | #267 |
 | [speech-to-text](specs/speech-to-text/spec.md) | SR-004 | #268 |
 | [progress-events](specs/progress-events/spec.md) | SR-001 | #268 |
 | [llm-gateway](specs/llm-gateway/spec.md) | SR-006, SR-009, SSR-LLM-002 | #269 |

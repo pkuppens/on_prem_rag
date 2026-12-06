@@ -1,13 +1,13 @@
 # Per-area coverage floors (line + branch, % as in coverage.json), checked in CI by
 #   python .claude/skills/test-coverage/coverage_tool.py floors
-# They stop a weak area (e.g. medical_agents) hiding behind a strong total.
+# They stop a weak area (e.g. privacy_guard) hiding behind a strong total.
 #
 # Ratchet rules:
 #  - Floors only go up. When the tool prints "raise floor to N", bump the entry in the same PR.
 #  - Lowering a floor needs explicit owner approval and a linked issue to recover it.
 #  - Deleting code may change an area's number; remove the entry if the area is deleted.
 #  - New packages: add an entry at their first measured value.
-#  - Priority areas below the overall 70% gate (medical_agents, auth_service, privacy_guard,
+#  - Priority areas below the overall 70% gate (auth_service, privacy_guard,
 #    retrieval) are tracked in #211 / follow-ups; their floors are today's value, not a target.
 
 [packages]
@@ -19,8 +19,6 @@ evaluation = 97
 guardrails = 86
 ingestion = 90
 llm_gateway = 91
-medical_agents = 48
-memory = 76
 privacy_guard = 57
 query_service = 91
 retrieval = 91
@@ -35,5 +33,3 @@ streamlit_app = 100
 
 # Per-file floors for the weakest files in priority packages (dotted path below src/backend).
 [files]
-"medical_agents.orchestrator" = 30
-"medical_agents.base_agent" = 45

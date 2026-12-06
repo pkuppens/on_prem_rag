@@ -15,7 +15,6 @@ const env = (name: string, fallback: string) => process.env[name] ?? fallback;
 const API_URL = env('SMOKE_API_URL', 'http://localhost:8000');
 const FRONTEND_URL = env('SMOKE_FRONTEND_URL', 'http://localhost:5173');
 const STREAMLIT_URL = env('SMOKE_STREAMLIT_URL', 'http://localhost:8501');
-const CHAINLIT_URL = env('SMOKE_CHAINLIT_URL', 'http://localhost:8002');
 const OUT = env('SMOKE_OUT', '../../tmp/debug/smoke');
 const SAMPLE_DOC = env('SMOKE_SAMPLE_DOC', '../../tests/fixtures/metformin_summary.txt');
 const SAMPLE_QUESTION = env('SMOKE_SAMPLE_QUESTION', 'What is metformin indicated for, and when is it contraindicated?');
@@ -125,11 +124,6 @@ test.describe('React UI: upload, ask, cite', () => {
     await shot(page, '04-react-viewer');
   });
 
-  test('05 react chat link: opens the Chainlit chat', async () => {
-    expectKnownIssue('react-chat-link');
-    const href = await page.getByRole('link', { name: 'Chat' }).getAttribute('href');
-    expect(href?.replace(/\/$/, '')).toBe(CHAINLIT_URL);
-  });
 });
 
 test('06 streamlit RAG inspector: strategy controls and expandable sources', async ({ page }) => {
@@ -150,21 +144,6 @@ test('06 streamlit RAG inspector: strategy controls and expandable sources', asy
   await expect(page.getByTestId('stDataFrame').first().locator('canvas').first()).toBeVisible();
   await page.waitForTimeout(1000);
   await shot(page, '06-streamlit-answer');
-  expect(errors, 'browser console errors').toEqual([]);
-});
-
-test('07 chainlit chat: demo login shows the role welcome', async ({ page }) => {
-  // Before login, Chainlit probes GET /user and logs the 401 as an error: expected, not a defect.
-  const errors = watchErrors(page, [/401 \(Unauthorized\) @ .*\/user$/, /^vm: Unauthorized/]);
-  await page.goto(CHAINLIT_URL);
-  await expect(page.getByText('Login to access the app')).toBeVisible();
-  await shot(page, '07-chainlit-login');
-  // Demo users live in frontend.chat.auth.oauth_integration.DEMO_USERS.
-  await page.locator('#email').fill('gp');
-  await page.locator('#password').fill('gp123');
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page.getByText('Welcome, Dr. Demo GP!')).toBeVisible({ timeout: 30_000 });
-  await shot(page, '07-chainlit-welcome');
   expect(errors, 'browser console errors').toEqual([]);
 });
 

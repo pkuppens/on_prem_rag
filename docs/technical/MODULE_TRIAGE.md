@@ -30,7 +30,6 @@ name modules that this triage removes; they are not evidence of use.
 | Shim | Importers | Decision | Issue |
 |---|---|---|---|
 | `rag_pipeline/api/*` | `start-backend`, Dockerfile, compose, k8s | keep | - |
-| `rag_pipeline/{agents,tasks}/*` | `rag_pipeline/main.py`, `frontend/chat/app.py` | keep until the conversation pipeline is decided | #267 |
 | `rag_pipeline/core/{bm25_store,db_query,qa_system}.py` | none (`db_query` is an unused NL2SQL placeholder, not a shim) | delete | #300 |
 | `rag_pipeline/core/metadata_store.py` | tests only | delete; test imports `ingestion/infrastructure/metadata_store.py` | #300 |
 | `rag_pipeline/evaluation/*` | none; `evaluate-rag` runs `backend.evaluation.cli` | delete | #300 |

@@ -23,6 +23,11 @@ With `AUTH_REQUIRED=true`, reading, searching, asking about, adding and deleting
 - **WHEN** a user whose only roles are `admin`, `auditor`, `patient`, `user` or unknown uses these routes
 - **THEN** the response is 403
 
+#### Scenario: Several roles
+
+- **WHEN** a user holds several roles, for example `gp,admin`
+- **THEN** the user may do whatever any one of the roles permits
+
 #### Scenario: Default role
 
 - **WHEN** `AUTH_DEFAULT_ROLE` names a role

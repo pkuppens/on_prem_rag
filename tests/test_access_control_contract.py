@@ -57,6 +57,14 @@ def test_care_provider(call, method, path):
     assert call("gp", method, path) != 403
 
 
+@pytest.mark.requirement("access-control", "Several roles")
+@pytest.mark.parametrize(("method", "path"), RECORDS)
+def test_several_roles(call, method, path):
+    """A GP who is also an admin keeps the GP's access; roles never take access away."""
+    assert call("admin,gp", method, path) != 403
+    assert call("gp,admin", method, path) != 403
+
+
 @pytest.mark.requirement("access-control", "Default role")
 def test_default_role_for_new_accounts(call, monkeypatch):
     monkeypatch.setenv("AUTH_DEFAULT_ROLE", "gp")

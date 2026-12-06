@@ -54,9 +54,7 @@ def bench(tmp_path, monkeypatch):
         with (
             patch("sys.argv", argv),
             patch("backend.rag_pipeline.utils.embedding_model_utils.get_embedding_model", return_value=WordCountEmbedder()),
-            patch("backend.rag_pipeline.core.vector_store.get_vector_store_manager") as manager,
         ):
-            manager.return_value.config = VectorStoreConfig()
             return main()
 
     run.history = history

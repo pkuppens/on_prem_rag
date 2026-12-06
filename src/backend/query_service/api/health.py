@@ -8,7 +8,7 @@ from starlette.responses import JSONResponse
 
 from backend.rag_pipeline.config.llm_config import get_llm_config
 from backend.rag_pipeline.core.llm_providers import get_llm_provider_from_env
-from backend.rag_pipeline.core.vector_store import get_vector_store_manager
+from backend.retrieval.infrastructure.vector_store import get_vector_store_read
 
 router = APIRouter()
 
@@ -27,7 +27,7 @@ async def health_v1_api(deep: bool = False):
 
     components: dict = {}
     try:
-        get_vector_store_manager()
+        get_vector_store_read()
         components["database"] = {"status": "ok"}
     except Exception as e:
         components["database"] = {"status": "error", "detail": str(e)}
@@ -41,7 +41,7 @@ async def health_v1_api(deep: bool = False):
         components["llm"] = {"status": "error", "detail": str(e)}
 
     try:
-        get_vector_store_manager()
+        get_vector_store_read()
         components["vector"] = {"status": "ok"}
     except Exception as e:
         components["vector"] = {"status": "error", "detail": str(e)}
@@ -57,7 +57,7 @@ async def health_v1_api(deep: bool = False):
 async def health_database():
     """Check the health of the database connection."""
     try:
-        get_vector_store_manager()
+        get_vector_store_read()
         return JSONResponse(content={"status": "ok"})
     except Exception as e:
         raise HTTPException(status_code=503, detail=f"Database connection failed: {e}")
@@ -83,7 +83,7 @@ async def health_llm():
 async def health_vector_store():
     """Check the health of the vector store."""
     try:
-        get_vector_store_manager()
+        get_vector_store_read()
         return JSONResponse(content={"status": "ok"})
     except Exception as e:
         raise HTTPException(status_code=503, detail=f"Vector store health check failed: {e}")

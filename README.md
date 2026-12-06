@@ -245,7 +245,6 @@ Sibling repo [production-agentic-rag-course](https://github.com/pkuppens/product
 graph TB
     subgraph Frontend
         React[React + MUI]
-        Chainlit[Chainlit UI]
     end
     subgraph Backend
         FastAPI[FastAPI API]
@@ -258,7 +257,6 @@ graph TB
         Ollama[Ollama]
     end
     React --> FastAPI
-    Chainlit --> FastAPI
     FastAPI --> RAG
     RAG --> ChromaDB
     RAG --> Ollama

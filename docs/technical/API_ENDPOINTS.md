@@ -19,7 +19,6 @@ This document inventories the **versioned** RAG API under `/api/v1`. Unversioned
 | GET | `/api/v1/documents/tasks/{task_id}` | documents | Async task status | `ProcessingStatus` |
 | DELETE | `/api/v1/documents/tasks/{task_id}` | documents | Cleanup completed task workspace | 204 |
 | POST | `/api/v1/retrieval/chunks` | query | Retrieval-only (chunks) | dict |
-| POST | `/api/v1/retrieval/conversations` | query | Medical conversation pipeline | dict |
 | POST | `/api/v1/qa` | ask | RAG: question → answer + sources | `AskResponse` |
 | POST | `/api/v1/qa/voice` | ask | Voice input → transcribe → RAG | `VoiceAskResponse` |
 | POST | `/api/v1/chat` | chat | Chat completion | `ChatResponse` |

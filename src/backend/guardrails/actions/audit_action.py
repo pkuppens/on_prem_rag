@@ -56,21 +56,6 @@ async def audit_action(
     else:
         logger.info(log_message)
 
-    # Try to store in memory system if available
-    try:
-        from backend.memory import get_memory_manager
-
-        manager = get_memory_manager()
-        manager.store_short_term(
-            session_id=event.get("session_id", "audit"),
-            key=f"guardrail_event_{timestamp}",
-            value=event,
-            agent_role="guardrails",
-        )
-    except Exception as e:
-        # Memory storage is optional
-        logger.debug(f"Could not store audit event in memory: {e}")
-
     return {
         "logged": True,
         "timestamp": timestamp,

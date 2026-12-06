@@ -88,6 +88,10 @@ updates:
       - "docker"
     commit-message:
       prefix: "deps(docker)"
+    # The project pins one Python version (tests/ci/test_ci_efficiency.py); raise it by hand across workflows and images.
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

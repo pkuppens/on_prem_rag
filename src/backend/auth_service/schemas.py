@@ -7,6 +7,16 @@ class UserCreate(BaseModel):
     password: str
 
 
+class AdminUserCreate(UserCreate):
+    """A user created by an administrator, who also chooses the roles."""
+
+    roles: str = "user"
+
+
+class RolesUpdate(BaseModel):
+    roles: str
+
+
 class UserOut(BaseModel):
     id: int
     username: str

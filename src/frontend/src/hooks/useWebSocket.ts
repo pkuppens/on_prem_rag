@@ -1,3 +1,4 @@
+import { withSessionToken } from '../utils/session';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import Logger from '../utils/logger';
 
@@ -34,7 +35,7 @@ interface UseWebSocketReturn {
 }
 
 export function useWebSocket({
-  url,
+  url: baseUrl,
   onMessage,
   onError,
   onOpen,
@@ -43,6 +44,8 @@ export function useWebSocket({
   maxReconnectAttempts = 5,
   pingInterval = 30000,
 }: UseWebSocketOptions): UseWebSocketReturn {
+  // With sign-in the server wants the session token in the URL; a new token means a new connection
+  const url = withSessionToken(baseUrl);
   const [isConnected, setIsConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -105,7 +108,7 @@ export function useWebSocket({
     }
 
     isConnectingRef.current = true;
-    Logger.info('Connecting to WebSocket', 'useWebSocket', 'connect', 80, { url });
+    Logger.info('Connecting to WebSocket', 'useWebSocket', 'connect', 80);
 
     try {
       const ws = new WebSocket(url);

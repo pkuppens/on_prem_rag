@@ -6,10 +6,12 @@ Clients connect to /ws/upload-progress to receive progress events.
 
 import json
 
-from fastapi import APIRouter, WebSocket
+from fastapi import APIRouter, WebSocket, status
 
 from backend.rag_pipeline.utils.logging import StructuredLogger
 from backend.rag_pipeline.utils.progress import progress_notifier
+
+from .middleware.authentication import authentication_required, fetch_signed_in_user
 
 logger = StructuredLogger(__name__)
 router = APIRouter(tags=["websocket"])
@@ -17,7 +19,15 @@ router = APIRouter(tags=["websocket"])
 
 @router.websocket("/ws/upload-progress")
 async def websocket_progress(websocket: WebSocket):
-    """WebSocket endpoint for real-time progress updates."""
+    """WebSocket endpoint for real-time progress updates.
+
+    With ``AUTH_REQUIRED=true`` the session token must be sent as ``?token=`` (a browser WebSocket cannot set headers).
+    """
+    if authentication_required():
+        user, _ = await fetch_signed_in_user(websocket.query_params.get("token", ""))
+        if user is None:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
     await websocket.accept()
     logger.info("WebSocket connection established")
 

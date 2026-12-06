@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiUrls } from '../config/api';
+import { authHeaders } from '../utils/session';
 
 /**
  * Fetch document content as plain text from the as-text endpoint.
@@ -16,7 +17,7 @@ export function useDocumentTextContent(
     if (!requested) return;
 
     let cancelled = false;
-    fetch(apiUrls.fileAsText(requested))
+    fetch(apiUrls.fileAsText(requested), { headers: authHeaders() })
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to load: ${res.status} ${res.statusText}`);
         return res.text();

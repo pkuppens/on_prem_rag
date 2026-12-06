@@ -58,3 +58,23 @@ The server SHALL answer pings and SHALL keep the connection open on messages it 
 
 - **WHEN** a client sends something else
 - **THEN** the connection stays open
+
+### Requirement: The connection can require a session
+
+With `AUTH_REQUIRED=true` the server SHALL accept a connection only with a valid session token of the auth service, sent as
+the query parameter `token`, because progress events name the uploaded files.
+
+#### Scenario: Valid session
+
+- **WHEN** a client connects with a valid token
+- **THEN** the connection is accepted
+
+#### Scenario: Missing or invalid session
+
+- **WHEN** a client connects without a token, or with one the auth service does not know
+- **THEN** the connection is refused and no events are sent
+
+#### Scenario: Sign-in not required
+
+- **WHEN** `AUTH_REQUIRED` is not set to true
+- **THEN** a client connects without a token

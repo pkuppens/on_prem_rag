@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Box, Button, Typography, Paper } from '@mui/material';
 import { Document as PDFDocument, Page } from 'react-pdf';
 import '../../utils/pdfSetup';
 import Logger from '../../utils/logger';
 import { apiUrls } from '../../config/api';
+import { getSessionToken } from '../../utils/session';
 
 interface EmbeddingResult {
   text: string;
@@ -24,6 +25,19 @@ export const PDFViewer = ({ selectedResult }: Props) => {
   const [page, setPage] = useState(1);
   const [numPages, setNumPages] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
+  // pdf.js fetches the file itself, so it needs the session token as a header (a new object would reload the PDF)
+  const sessionToken = getSessionToken();
+  const documentName = selectedResult?.document_name;
+  const pdfFile = useMemo(
+    () =>
+      documentName
+        ? {
+            url: apiUrls.file(documentName),
+            httpHeaders: sessionToken ? { Authorization: `Bearer ${sessionToken}` } : undefined,
+          }
+        : null,
+    [documentName, sessionToken],
+  );
   const [selection, setSelection] = useState<string>('');
 
   // Reset the viewer when another result is selected (adjusted during render, not in an effect)
@@ -84,8 +98,6 @@ export const PDFViewer = ({ selectedResult }: Props) => {
     );
   }
 
-  const pdfUrl = apiUrls.file(selectedResult.document_name);
-
   return (
     <Paper sx={{ p: 2, height: 'fit-content' }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -122,7 +134,7 @@ export const PDFViewer = ({ selectedResult }: Props) => {
             {error}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Trying to load: {pdfUrl}
+            Trying to load: {pdfFile?.url}
           </Typography>
         </Box>
       )}
@@ -138,12 +150,12 @@ export const PDFViewer = ({ selectedResult }: Props) => {
       }} onMouseUp={() => setSelection(window.getSelection()?.toString() || '')}>
         <PDFDocument
           suspense={false}
-          file={pdfUrl}
+          file={pdfFile}
           onLoadSuccess={onDocumentLoadSuccess}
           onLoadError={onDocumentLoadError}
           error={
             <Typography color="error" sx={{ p: 2 }}>
-              Failed to load PDF. Please check if the file exists at: {pdfUrl}
+              Failed to load PDF. Please check if the file exists at: {pdfFile?.url}
             </Typography>
           }
           loading={

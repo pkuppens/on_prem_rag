@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { AuthContext, type User } from './useAuth';
+import { setSessionToken, UNAUTHORIZED_EVENT } from '../../utils/session';
 
 const authBaseUrl = import.meta.env.VITE_AUTH_URL || 'http://localhost:9181';
 
@@ -14,6 +15,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [storedToken] = useState(readStoredToken);
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(storedToken);
+  // Set during render so that requests of child components already carry the token
+  setSessionToken(token);
 
   const clearSession = useCallback(() => {
     setUser(null);
@@ -51,6 +54,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     });
     setUser(me.data);
   };
+
+  // The query service refused our session (401): forget it; the header then offers sign-in
+  useEffect(() => {
+    window.addEventListener(UNAUTHORIZED_EVENT, clearSession);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, clearSession);
+  }, [clearSession]);
 
   useEffect(() => {
     if (!storedToken) return;

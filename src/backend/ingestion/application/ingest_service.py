@@ -1,6 +1,5 @@
 """Ingestion application service — orchestrates the document processing pipeline.
 
-Replaces ``DocumentProcessingService`` from the legacy rag_pipeline.
 Coordinates document loading, chunking, embedding, and vector store storage
 while emitting progress events via the ``ProgressNotifier``.
 
@@ -27,6 +26,7 @@ from backend.llm_gateway.domain.interfaces import EmbeddingProvider
 from backend.rag_pipeline.config.parameter_sets import RAGParams, get_param_set
 from backend.rag_pipeline.utils.logging import StructuredLogger
 from backend.retrieval.domain.interfaces import IVectorStoreWrite
+from backend.retrieval.infrastructure.vector_store_config import VectorStoreConfig
 
 logger = StructuredLogger(__name__)
 
@@ -249,6 +249,52 @@ class IngestionService:
     # ------------------------------------------------------------------
     # Async workflow
     # ------------------------------------------------------------------
+
+    async def process_documents(self, task_id: str, file_paths: list[Path], params_name: str = "default") -> dict[str, Any]:
+        """Process several documents one after the other; a failing file does not stop the others.
+
+        Returns:
+            Dict with ``total_files``, ``processed_files``, ``failed_files``, ``total_chunks``, ``total_records``
+            and ``errors`` (one entry per failed file).
+        """
+        logger.info("Starting document processing", task_id=task_id, file_count=len(file_paths))
+        params = get_param_set(params_name)
+        store = VectorStoreConfig()
+        results: dict[str, Any] = {
+            "task_id": task_id,
+            "total_files": len(file_paths),
+            "processed_files": 0,
+            "failed_files": 0,
+            "total_chunks": 0,
+            "total_records": 0,
+            "errors": [],
+        }
+        loop = asyncio.get_event_loop()
+        for file_path in file_paths:
+            try:
+                if not file_path.exists():
+                    raise FileNotFoundError(f"File not found: {file_path}")
+                result = await loop.run_in_executor(
+                    None,
+                    lambda path=file_path: self.process_document_sync(
+                        path,
+                        embedding_model=params.embedding.model_name,
+                        persist_dir=store.persist_directory,
+                        collection_name=store.collection_name,
+                        chunk_size=params.chunking.chunk_size,
+                        chunk_overlap=params.chunking.chunk_overlap,
+                    ),
+                )
+                results["processed_files"] += 1
+                results["total_chunks"] += result.chunks_processed
+                results["total_records"] += result.records_stored
+            except Exception as e:
+                results["failed_files"] += 1
+                error_info = {"filename": file_path.name, "error": str(e), "error_type": type(e).__name__}
+                results["errors"].append(error_info)
+                logger.error("File processing failed", **error_info)
+        logger.info("Document processing completed", **results)
+        return results
 
     async def process_document_background(
         self,

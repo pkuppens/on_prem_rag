@@ -39,7 +39,7 @@ def service(tmp_path: Path):
         patch.object(documents, "uploaded_files_dir", upload_dir),
         patch.object(documents, "file_upload_service", FileUploadService(upload_dir=upload_dir)),
         patch.object(documents, "vector_store_manager", store),
-        patch.object(documents, "document_processing_service", processing),
+        patch.object(documents, "ingestion_service", processing),
     ):
         client = TestClient(app, client=(f"upload-contract-{next(_hosts)}", 50000))
         yield SimpleNamespace(client=client, root=tmp_path, upload_dir=upload_dir, store=store, processing=processing)

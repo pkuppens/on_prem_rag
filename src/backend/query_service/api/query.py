@@ -7,9 +7,9 @@ Provides endpoints for querying the document store using semantic search.
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from backend.rag_pipeline.config.model_store import store_config_for
 from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, get_param_set
 from backend.rag_pipeline.utils.logging import StructuredLogger
-from backend.rag_pipeline.config.model_store import store_config_for
 from backend.retrieval import create_retrieval_service
 
 from .metrics import get_metrics

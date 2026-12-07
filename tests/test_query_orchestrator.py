@@ -140,3 +140,24 @@ class TestQueryOrchestrator:
         with patch("backend.query_service.adapters.llm.LLMCompletionAdapter"):
             orch = QueryOrchestrator()
             assert orch._llm is not None
+
+
+@pytest.mark.requirement("configuration", "A question searches the model it asks with")
+def test_question_searches_the_collection_of_its_model(monkeypatch):
+    from backend.rag_pipeline.config.parameter_sets import PARAMETER_SETS
+
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    monkeypatch.setenv("CHROMA_COLLECTION", "documents")
+    model_of = {name: PARAMETER_SETS[name].embedding.model_name for name in ("fast", "precise")}
+    assert model_of["fast"] != model_of["precise"]
+
+    with patch("backend.query_service.adapters.retrieval.RetrievalAdapter") as adapter:
+        orch = QueryOrchestrator(completion_service=MagicMock())
+        orch.retrieve_relevant_chunks("q", params_name="precise")
+        orch.retrieve_relevant_chunks("q", params_name="precise")  # one adapter per set, not one per question
+        orch.retrieve_relevant_chunks("q")
+
+    searched = [(c.kwargs["model_name"], c.kwargs["collection_name"]) for c in adapter.call_args_list]
+    assert len(searched) == 2
+    assert searched[0] == (model_of["fast"], "documents")  # no set named: the default set
+    assert searched[1][0] == model_of["precise"] and searched[1][1] != "documents"

@@ -201,6 +201,7 @@ class TestChunkSearchRoute:
     def client(self, config):
         with (
             patch.object(query.query_service.vector_store_manager, "config", config),
+            patch("backend.rag_pipeline.services.query_service.collection_name_for", return_value=config.collection_name),
             patch("backend.rag_pipeline.core.embeddings.get_embedding_model", return_value=WordCountEmbedder()),
         ):
             yield TestClient(app, client=(f"chunk-search-{next(_hosts)}", 50000))

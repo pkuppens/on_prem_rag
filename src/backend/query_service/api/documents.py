@@ -21,7 +21,7 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from backend.ingestion.application.file_upload_service import is_plain_filename
 from backend.ingestion.infrastructure.url_fetch import BlockedUrlError, get_public_url
 from backend.ingestion.infrastructure.vector_store import get_vector_store_write
-from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, RAGParams, get_param_set
+from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, PARAMETER_SETS, RAGParams, get_param_set
 from backend.rag_pipeline.models.document_models import ProcessingStatus, UploadResponse
 from backend.rag_pipeline.services.document_processing_service import DocumentProcessingService
 from backend.rag_pipeline.services.file_upload_service import FileUploadService
@@ -47,6 +47,20 @@ ensure_directory_exists(uploaded_files_dir)
 vector_store_manager = get_vector_store_write()
 document_processing_service = DocumentProcessingService()
 file_upload_service = FileUploadService()
+
+
+def _store_for(model: str):
+    """The store of ``model``. The default model lives in ``vector_store_manager``, any other in a collection of its own."""
+    if model == PARAMETER_SETS[DEFAULT_PARAM_SET_NAME].embedding.model_name:
+        return vector_store_manager
+    return document_processing_service.store_for(model)
+
+
+def _stores_of_all_models() -> list:
+    """The default store and the stores of every other embedding model a parameter set can use."""
+    models = {get_param_set(name).embedding.model_name for name in PARAMETER_SETS}
+    others = [_store_for(m) for m in sorted(models) if _store_for(m) is not vector_store_manager]
+    return [vector_store_manager, *others]
 
 
 async def process_document_background(file_path, filename: str, params_name: str) -> None:
@@ -178,7 +192,7 @@ async def sync_upload_single_file(file: UploadFile, background_tasks: Background
         file_content_hash = hashlib.sha256(file_content).hexdigest()
         embedding_model = params.embedding.model_name
 
-        if vector_store_manager.has_document_with_file_hash(file_content_hash, embedding_model=embedding_model):
+        if _store_for(embedding_model).has_document_with_file_hash(file_content_hash, embedding_model=embedding_model):
             await progress_notifier.notify(ProgressEvent(filename, 100, "Already indexed (duplicate content)"))
             return JSONResponse(
                 status_code=200,
@@ -349,7 +363,8 @@ async def delete_document(document_id: str) -> None:
     file_path = resolve_document_path(filename)
 
     try:
-        chunks_deleted = vector_store_manager.delete_by_document_name(filename)
+        # The document may be indexed with several embedding models, each in its own collection.
+        chunks_deleted = sum(store.delete_by_document_name(filename) for store in _stores_of_all_models())
     except Exception as e:
         raise HTTPException(status_code=500, detail="Failed to delete document from vector store") from e
 

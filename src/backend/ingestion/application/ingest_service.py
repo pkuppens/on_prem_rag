@@ -56,6 +56,8 @@ class IngestionService:
         self._document_loader = document_loader or DocumentLoader()
         self._embedding_provider = embedding_provider
         self._vector_store = vector_store
+        self._model_stores: dict[str, IVectorStoreWrite] = {}
+        self._model_providers: dict[str, EmbeddingProvider] = {}
 
     @property
     def vector_store(self) -> IVectorStoreWrite:
@@ -63,6 +65,29 @@ class IngestionService:
         if self._vector_store is None:
             self._vector_store = get_vector_store_write()
         return self._vector_store
+
+    def store_for(self, model: str) -> IVectorStoreWrite:
+        """Return the store holding the vectors of ``model``: its own collection, never shared with another model.
+
+        An injected vector store is used as given (tests, evaluation of one model).
+        """
+        if self._vector_store is not None or not model:
+            return self.vector_store
+        if model not in self._model_stores:
+            from backend.rag_pipeline.config.model_store import store_config_for
+
+            self._model_stores[model] = get_vector_store_write(store_config_for(model))
+        return self._model_stores[model]
+
+    def _provider_for(self, model: str) -> EmbeddingProvider | None:
+        """Return the embedding provider of ``model``; an injected provider is used as given."""
+        if self._embedding_provider is not None or not model:
+            return self._embedding_provider
+        if model not in self._model_providers:
+            from backend.rag_pipeline.utils.embedding_model_utils import get_embedding_model
+
+            self._model_providers[model] = get_embedding_model(model)  # type: ignore[assignment]
+        return self._model_providers[model]
 
     # ------------------------------------------------------------------
     # Public API
@@ -104,6 +129,8 @@ class IngestionService:
         """
         file_path = Path(file_path)
         emb_model = embedding_model or model_name or ""
+        store = self.store_for(emb_model)
+        provider = self._provider_for(emb_model)
 
         t_start = time.perf_counter()
 
@@ -113,7 +140,7 @@ class IngestionService:
 
             loader = DocumentLoader()
             file_content_hash = loader._compute_file_hash(file_path)  # type: ignore[attr-defined]
-            if self.vector_store.has_document_with_file_hash(file_content_hash, embedding_model=emb_model):
+            if store.has_document_with_file_hash(file_content_hash, embedding_model=emb_model):
                 logger.info("Skipping duplicate document", filename=file_path.name)
                 return IngestionResult(
                     was_duplicate=True,
@@ -127,7 +154,7 @@ class IngestionService:
         # ---- Step 2: Load ----
         t_load = time.perf_counter()
         logger.info("Loading document", filename=file_path.name)
-        documents, metadata = self._document_loader.load_document(file_path)
+        documents, metadata = self._document_loader.load_document(file_path, params_key=emb_model or "default")
         logger.info(
             "Document loaded",
             filename=file_path.name,
@@ -181,10 +208,10 @@ class IngestionService:
                 total_progress = 0.5 + (embed_progress * 0.4)
                 progress_callback(file_path.name, total_progress)
 
-        if self._embedding_provider:
+        if provider:
             embeddings = generate_embeddings(
                 chunks,
-                self._embedding_provider,
+                provider,
                 progress_callback=_embed_progress,
             )
         else:
@@ -223,7 +250,7 @@ class IngestionService:
                 if emb_model:
                     meta["embedding_model"] = emb_model
                 metadatas_list.append(meta)
-            self.vector_store.add_embeddings(ids, embeddings, metadatas_list)
+            store.add_embeddings(ids, embeddings, metadatas_list)
             records_stored = len(ids)
         else:
             records_stored = 0
@@ -313,7 +340,7 @@ class IngestionService:
 
             # Delete existing chunks for this document before re-ingesting
             t_del = time.perf_counter()
-            deleted = self.vector_store.delete_by_document_name(filename)
+            deleted = self.store_for(params.embedding.model_name).delete_by_document_name(filename)
             logger.info(
                 "Deleted existing chunks",
                 filename=filename,

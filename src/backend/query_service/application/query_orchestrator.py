@@ -86,6 +86,9 @@ class QueryOrchestrator(IQueryOrchestrator):
             audit_trail: Optional port to Audit Trail BC.
             prompt_filter: Applied to every prompt before it goes to the language model.
         """
+        # An injected retrieval service is used for every question; otherwise one per parameter set is made on demand.
+        self._fixed_retrieval = retrieval_service
+        self._retrievals: dict[str, IRetrievalService] = {}
         self._retrieval = retrieval_service or self._create_default_retrieval()
         self._llm = completion_service or self._create_default_llm()
         self._prompt_builder = prompt_builder or PromptBuilder()
@@ -103,6 +106,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         top_k: int = 5,
         similarity_threshold: float = 0.7,
         strategy: str | None = None,
+        params_name: str | None = None,
     ) -> dict[str, Any]:
         """Ask a question and get an answer with sources.
 
@@ -113,6 +117,7 @@ class QueryOrchestrator(IQueryOrchestrator):
             top_k: Maximum number of chunks to retrieve.
             similarity_threshold: Minimum similarity score for results.
             strategy: Optional retrieval strategy override.
+            params_name: Parameter set whose embedding model is used; only documents uploaded with that model are found.
 
         Returns:
             Dict containing answer, sources, confidence, and metadata.
@@ -122,7 +127,9 @@ class QueryOrchestrator(IQueryOrchestrator):
 
         try:
             query_id = new_query_id()
-            chunks = self.retrieve_relevant_chunks(question, top_k, similarity_threshold, strategy=strategy, query_id=query_id)
+            chunks = self.retrieve_relevant_chunks(
+                question, top_k, similarity_threshold, strategy=strategy, query_id=query_id, params_name=params_name
+            )
 
             if not chunks:
                 logger.info(
@@ -157,6 +164,7 @@ class QueryOrchestrator(IQueryOrchestrator):
         similarity_threshold: float = 0.7,
         strategy: str | None = None,
         query_id: str | None = None,
+        params_name: str | None = None,
     ) -> list[dict[str, Any]]:
         """Retrieve relevant document chunks for a question.
 
@@ -182,11 +190,11 @@ class QueryOrchestrator(IQueryOrchestrator):
         query_id = query_id or new_query_id()
         self._audit_question(query_id, question)
         try:
-            params = get_param_set(DEFAULT_PARAM_SET_NAME)
+            params = get_param_set(params_name or DEFAULT_PARAM_SET_NAME)
             ret = params.retrieval
             strategy = strategy or os.getenv("RETRIEVAL_STRATEGY", ret.strategy)
 
-            filtered_results = self._retrieval.retrieve(
+            filtered_results = self._retrieval_for(params_name).retrieve(
                 query=question,
                 top_k=top_k,
                 similarity_threshold=similarity_threshold,
@@ -414,15 +422,24 @@ class QueryOrchestrator(IQueryOrchestrator):
         answer = Answer.no_answer()
         return answer.to_dict()
 
-    def _create_default_retrieval(self) -> IRetrievalService:
-        """Create a default RetrievalAdapter from environment config."""
-        from backend.query_service.adapters.retrieval import RetrievalAdapter
-        from backend.retrieval.infrastructure.vector_store_config import VectorStoreConfig
+    def _retrieval_for(self, params_name: str | None) -> IRetrievalService:
+        """Retrieval over the vectors of the embedding model of ``params_name``, made once per set."""
+        name = params_name or DEFAULT_PARAM_SET_NAME
+        if self._fixed_retrieval is not None or name == DEFAULT_PARAM_SET_NAME:
+            return self._retrieval
+        if name not in self._retrievals:
+            self._retrievals[name] = self._create_default_retrieval(name)
+        return self._retrievals[name]
 
-        params = get_param_set(DEFAULT_PARAM_SET_NAME)
+    def _create_default_retrieval(self, params_name: str = DEFAULT_PARAM_SET_NAME) -> IRetrievalService:
+        """Create a RetrievalAdapter for a parameter set from environment config."""
+        from backend.query_service.adapters.retrieval import RetrievalAdapter
+        from backend.rag_pipeline.config.model_store import store_config_for
+
+        params = get_param_set(params_name)
         ret = params.retrieval
-        # Same config as the ingestion write side, so queries search the store documents were written to.
-        store = VectorStoreConfig()
+        # The collection of the model of this set: the one its documents were written to, and no other model's.
+        store = store_config_for(params.embedding.model_name)
         return RetrievalAdapter(
             strategy=ret.strategy,
             model_name=params.embedding.model_name,

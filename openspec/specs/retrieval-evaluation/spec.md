@@ -45,7 +45,8 @@ vector store.
 #### Scenario: Comparison
 
 - **WHEN** several embedding models and a corpus folder are given
-- **THEN** the report, the table and the history list the metrics per model and strategy
+- **THEN** the report, the table and the history list the metrics per model and strategy, with the time to index the
+  corpus and the mean time per query next to the accuracy, so the cost of a faster model can be read off
 
 #### Scenario: Empty corpus
 

@@ -27,6 +27,7 @@ class IQueryOrchestrator(ABC):
         top_k: int = 5,
         similarity_threshold: float = 0.7,
         strategy: str | None = None,
+        params_name: str | None = None,
     ) -> dict[str, Any]:
         """Ask a question and get an answer with sources.
 
@@ -35,6 +36,7 @@ class IQueryOrchestrator(ABC):
             top_k: Maximum number of chunks to retrieve.
             similarity_threshold: Minimum similarity score.
             strategy: Optional retrieval strategy override.
+            params_name: Parameter set whose embedding model is searched (default set when omitted).
 
         Returns:
             Dict containing answer, sources, and metadata.
@@ -48,6 +50,8 @@ class IQueryOrchestrator(ABC):
         top_k: int = 5,
         similarity_threshold: float = 0.7,
         strategy: str | None = None,
+        query_id: str | None = None,
+        params_name: str | None = None,
     ) -> list[dict[str, Any]]:
         """Retrieve relevant document chunks for a question.
 
@@ -56,6 +60,8 @@ class IQueryOrchestrator(ABC):
             top_k: Maximum number of chunks.
             similarity_threshold: Minimum similarity score.
             strategy: Optional retrieval strategy override.
+            query_id: Groups the audit events of one question.
+            params_name: Parameter set whose embedding model is searched (default set when omitted).
 
         Returns:
             List of relevant chunks with metadata.

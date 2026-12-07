@@ -30,18 +30,12 @@ _ingestion_service: IngestionService | None = None
 def _get_ingestion_service() -> IngestionService:
     """Get or create the shared IngestionService instance.
 
-    Wires the default parameter set's embedding model as the ingestion embedding
-    provider — without this, IngestionService silently skips embedding generation
-    (see IngestionService.__init__ docstring) and every uploaded document ends up
-    with 0 vector-store records, breaking retrieval for the whole app.
+    No provider or store is injected: the service embeds with the model of the parameter set of each upload and
+    stores the vectors in the collection of that model, so models can be compared without mixing their vectors.
     """
     global _ingestion_service
     if _ingestion_service is None:
-        from backend.rag_pipeline.utils.embedding_model_utils import get_embedding_model
-
-        default_model_name = get_param_set(DEFAULT_PARAM_SET_NAME).embedding.model_name
-        embedding_provider = get_embedding_model(default_model_name)
-        _ingestion_service = IngestionService(embedding_provider=embedding_provider)  # type: ignore[arg-type]
+        _ingestion_service = IngestionService()
     return _ingestion_service
 
 
@@ -56,6 +50,10 @@ class DocumentProcessingService:
         self._inner = _get_ingestion_service()
         self.vector_store_manager = get_vector_store_manager()
         logger.info("DocumentProcessingService initialized (shim → IngestionService)")
+
+    def store_for(self, model: str):
+        """The vector store holding the vectors of embedding model ``model``."""
+        return self._inner.store_for(model)
 
     async def process_documents(self, task_id: str, file_paths: list[Path], params_name: str = "default") -> dict[str, Any]:
         """Process multiple documents.

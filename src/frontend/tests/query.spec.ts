@@ -63,4 +63,31 @@ test.describe('Query Functionality', () => {
 
     await expect(page.locator('text=Failed to search documents')).toBeVisible();
   });
+
+  test('should ask with the selected parameter set and show the model that answered', async ({ page }) => {
+    const bodies: Array<Record<string, unknown>> = [];
+    await page.route('**/api/v1/qa', async route => {
+      bodies.push(route.request().postDataJSON());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...emptyAskResponse,
+          embedding_model: 'test/model-x',
+          retrieval_and_answer_ms: 42,
+        }),
+      });
+    });
+
+    await page.goto('http://localhost:5173/');
+
+    await page.getByLabel(/ask a question/i).fill('test query');
+    await page.click('button:has-text("Ask")');
+
+    await expect(page.locator('text=No relevant chunks found')).toBeVisible();
+    await expect(page.getByTestId('answered-with')).toContainText('test/model-x');
+    await expect(page.getByTestId('answered-with')).toContainText('42 ms');
+    expect(typeof bodies[0].params_name).toBe('string');
+    expect(bodies[0].params_name).not.toBe('');
+  });
 });

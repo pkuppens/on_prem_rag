@@ -254,6 +254,7 @@ function App() {
 
                 {/* 4. Keyword Query with Search */}
                 <QuerySection
+                  paramSet={paramSet}
                   sources={sources}
                   selectedSourceIndex={selectedSourceIndex}
                   onResultsChange={(results) => {

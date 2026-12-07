@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Chip, Paper, TextField, Typography, Slider, Alert, CircularProgress, InputAdornment } from '@mui/material';
 import axios from 'axios';
 import { apiUrls } from '../../config/api';
@@ -28,22 +28,27 @@ interface AskResponse {
   confidence: string;
   chunks_retrieved: number;
   average_similarity: number;
+  embedding_model?: string | null;
+  retrieval_and_answer_ms?: number | null;
 }
 
 interface Props {
+  /** Parameter set to ask with; its embedding model decides which uploaded documents are found. */
+  paramSet: string;
   sources: EmbeddingResult[];
   selectedSourceIndex: number;
   onResultsChange: (results: EmbeddingResult[]) => void;
   onSourceSelect: (index: number, result: EmbeddingResult) => void;
 }
 
-export const QuerySection = ({ sources, selectedSourceIndex, onResultsChange, onSourceSelect }: Props) => {
+export const QuerySection = ({ paramSet, sources, selectedSourceIndex, onResultsChange, onSourceSelect }: Props) => {
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
   const [numResults, setNumResults] = useState(5); // Default to 5 results
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [answeredWith, setAnsweredWith] = useState<{ model: string; ms: number | null } | null>(null);
   const { isBackendRunning, isChecking } = useBackendStatus();
 
   const runQuery = async () => {
@@ -53,14 +58,21 @@ export const QuerySection = ({ sources, selectedSourceIndex, onResultsChange, on
     setError(null);
     setHasSearched(true);
     setAnswer(null);
+    setAnsweredWith(null);
 
     try {
       const res = await axios.post<AskResponse>(apiUrls.ask(), {
         question: query,
         strategy: 'hybrid',
         top_k: numResults,
+        params_name: paramSet,
       });
       setAnswer(res.data.answer);
+      setAnsweredWith(
+        res.data.embedding_model
+          ? { model: res.data.embedding_model, ms: res.data.retrieval_and_answer_ms ?? null }
+          : null,
+      );
       const mapped: EmbeddingResult[] = res.data.sources.map((s, idx) => ({
         text: s.text_preview,
         similarity_score: s.similarity_score,
@@ -84,6 +96,19 @@ export const QuerySection = ({ sources, selectedSourceIndex, onResultsChange, on
       setIsLoading(false);
     }
   };
+
+  // Another set means another embedding model: ask the same question again, to compare models.
+  const askedWith = useRef(paramSet);
+  useEffect(() => {
+    if (askedWith.current === paramSet) return;
+    askedWith.current = paramSet;
+    if (hasSearched && query.trim()) {
+      // Reacting to a prop change by asking again is the point here; runQuery sets the loading state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      runQuery();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paramSet]);
 
   const handleCitationClick = (index: number, result: EmbeddingResult) => {
     onSourceSelect(index, result);
@@ -166,6 +191,12 @@ export const QuerySection = ({ sources, selectedSourceIndex, onResultsChange, on
             Answer
           </Typography>
           <Typography variant="body1">{answer}</Typography>
+          {answeredWith && (
+            <Typography variant="caption" color="text.secondary" data-testid="answered-with" sx={{ display: 'block', mt: 1 }}>
+              Embedding model: {answeredWith.model}
+              {answeredWith.ms !== null && ` · ${answeredWith.ms} ms`}
+            </Typography>
+          )}
           {sources.length > 0 && (
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 1.5 }}>
               {sources.map((_r, idx) => (

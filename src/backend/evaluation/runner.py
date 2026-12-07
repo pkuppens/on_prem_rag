@@ -7,7 +7,9 @@ each question, computes Precision@5, Recall@5, MRR, Hit@5.
 from __future__ import annotations
 
 import json
+import statistics
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -107,15 +109,15 @@ def _default_retrieve_factory() -> Callable[[str], Callable[[str, int], list[dic
     """Build retrieve function factory using real RetrievalService from env."""
 
     def factory(config_name: str) -> Callable[[str, int], list[dict[str, Any]]]:
+        from backend.rag_pipeline.config.model_store import store_config_for
         from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, get_param_set
         from backend.rag_pipeline.core.retrieval import create_retrieval_service
-        from backend.rag_pipeline.core.vector_store import get_vector_store_manager
 
-        vsm = get_vector_store_manager()
         params = get_param_set(DEFAULT_PARAM_SET_NAME)
-        persist_dir = str(vsm.config.persist_directory)
         model_name = params.embedding.model_name
-        collection_name = vsm.config.collection_name
+        store = store_config_for(model_name)
+        persist_dir = str(store.persist_directory)
+        collection_name = store.collection_name
         ret = params.retrieval
 
         service = create_retrieval_service(
@@ -174,9 +176,37 @@ def compare_embedding_models(
     for model in models:
         # Chroma keeps its files open on Windows, so removing the folder is best effort.
         with tempfile.TemporaryDirectory(prefix="eval-index-", ignore_cleanup_errors=True) as folder:
+            started = time.perf_counter()
             factory = _indexed_retrieve_factory(files, model, VectorStoreConfig(persist_directory=folder, collection_name="eval"))
-            reports[model] = run_evaluation(dataset_path, configs, factory, top_k)
+            index_ms = (time.perf_counter() - started) * 1000
+            query_ms: dict[str, list[float]] = {}
+            report = run_evaluation(dataset_path, configs, _timed(factory, query_ms), top_k)
+            for config_name, data in report.items():
+                # Speed next to accuracy, so the cost of a faster model can be read off the same table.
+                data["aggregates"]["index_ms"] = round(index_ms, 1)
+                data["aggregates"]["mean_query_ms"] = round(statistics.fmean(query_ms.get(config_name) or [0.0]), 2)
+            reports[model] = report
     return reports
+
+
+def _timed(
+    factory: Callable[[str], Callable[[str, int], list[dict[str, Any]]]], durations: dict[str, list[float]]
+) -> Callable[[str], Callable[[str, int], list[dict[str, Any]]]]:
+    """Wrap ``factory`` so every query of a config adds its duration in milliseconds to ``durations[config]``."""
+
+    def timed_factory(config_name: str) -> Callable[[str, int], list[dict[str, Any]]]:
+        retrieve = factory(config_name)
+
+        def timed(query: str, top_k: int) -> list[dict[str, Any]]:
+            started = time.perf_counter()
+            try:
+                return retrieve(query, top_k)
+            finally:
+                durations.setdefault(config_name, []).append((time.perf_counter() - started) * 1000)
+
+        return timed
+
+    return timed_factory
 
 
 def _indexed_retrieve_factory(

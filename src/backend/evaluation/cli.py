@@ -20,11 +20,15 @@ def _format_markdown(reports: dict[str, dict]) -> str:
     """Format the report of each embedding model as one markdown table; the model column appears when comparing."""
     comparing = len(reports) > 1
     columns = (["Embedding model"] if comparing else []) + ["Strategy", "MRR", "Recall@5", "Hit@5", "Precision@5"]
+    if comparing:
+        columns += ["Index ms", "Query ms"]
     lines = ["## RAG Evaluation Report", "", f"| {' | '.join(columns)} |", "|" + "---|" * len(columns)]
     for model, report in reports.items():
         for config_name, data in report.items():
             agg = data.get("aggregates", {})
             values = [f"{agg.get(key, 0):.4f}" for key in ("mrr", "recall_at_5", "hit_at_5", "precision_at_5")]
+            if comparing:
+                values += [f"{agg.get(key, 0):.1f}" for key in ("index_ms", "mean_query_ms")]
             cells = ([model] if comparing else []) + [config_name, *values]
             lines.append(f"| {' | '.join(cells)} |")
     return "\n".join(lines)

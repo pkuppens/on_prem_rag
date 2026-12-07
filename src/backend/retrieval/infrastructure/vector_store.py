@@ -16,6 +16,8 @@ from chromadb import Collection
 from backend.retrieval.domain.interfaces import IVectorStoreRead
 from backend.retrieval.infrastructure.vector_store_config import (
     VectorStoreConfig,
+    collection_metadata,
+    verify_collection_model,
 )
 
 
@@ -37,8 +39,9 @@ class ChromaVectorStoreReadAdapter(IVectorStoreRead):
         self._client = self._create_client()
         self._collection: Collection = self._client.get_or_create_collection(
             name=config.collection_name,
-            metadata={"hnsw:space": "cosine"},
+            metadata=collection_metadata(config.embedding_model),
         )
+        verify_collection_model(self._collection, config.embedding_model)
 
     @property
     def config(self) -> VectorStoreConfig:

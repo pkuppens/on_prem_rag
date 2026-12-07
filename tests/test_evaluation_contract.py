@@ -153,6 +153,10 @@ def test_comparison_of_embedding_models(compare):
     assert list(report) == ["words", "length"]
     table = out.with_suffix(".md").read_text(encoding="utf-8")
     assert "| Embedding model | Strategy |" in table and "| length | dense |" in table
+    assert "| Index ms | Query ms |" in table
+    for model in report:  # speed next to accuracy, to read what a faster model costs
+        aggregates = report[model]["dense"]["aggregates"]
+        assert aggregates["index_ms"] >= 0 and aggregates["mean_query_ms"] >= 0
     rows = read_history(compare.folder / "history.jsonl")
     assert [row["embedding_model"] for row in rows] == ["words", "length"] and len({row["run_id"] for row in rows}) == 1
     assert not (compare.folder / "configured-store").exists()

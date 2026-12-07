@@ -14,6 +14,7 @@ from backend.query_service.adapters.audit import AuditTrailAdapter
 from backend.query_service.adapters.privacy_guard import redact_for_cloud
 from backend.query_service.application.query_orchestrator import QueryOrchestrator
 from backend.rag_pipeline.config.llm_config import get_llm_config
+from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, get_param_set
 from backend.rag_pipeline.core.llm_providers import ModelNotFoundError
 from backend.rag_pipeline.utils.logging import StructuredLogger
 from backend.stt.service import get_stt_service
@@ -43,6 +44,14 @@ class AskRequest(BaseModel):
         description="Retrieval strategy: dense, sparse, hybrid, or bm25. Omit to use server default.",
     )
 
+    params_name: str | None = Field(
+        default=None,
+        description=(
+            "Parameter set to ask with. Its embedding model decides which documents are found: only documents uploaded "
+            "with the same model. Omit for the default set."
+        ),
+    )
+
     @field_validator("strategy", mode="after")
     @classmethod
     def validate_strategy(cls, v: str | None) -> str | None:
@@ -63,6 +72,8 @@ class AskResponse(BaseModel):
     confidence: str
     chunks_retrieved: int
     average_similarity: float
+    embedding_model: str | None = Field(default=None, description="Embedding model that found the sources")
+    retrieval_and_answer_ms: int | None = Field(default=None, description="Time to retrieve and answer, to compare models")
 
 
 class VoiceAskResponse(AskResponse):
@@ -89,11 +100,13 @@ async def ask_question(payload: AskRequest) -> AskResponse:
             llm_backend=llm_config.backend_model_pair,
         )
 
+        started = time.perf_counter()
         result = orchestrator.ask_question(
             question=payload.question,
             top_k=payload.top_k,
             similarity_threshold=payload.similarity_threshold,
             strategy=payload.strategy,
+            params_name=payload.params_name,
         )
 
         response = AskResponse(
@@ -102,6 +115,8 @@ async def ask_question(payload: AskRequest) -> AskResponse:
             confidence=result["confidence"],
             chunks_retrieved=result["chunks_retrieved"],
             average_similarity=result["average_similarity"],
+            embedding_model=get_param_set(payload.params_name or DEFAULT_PARAM_SET_NAME).embedding.model_name,
+            retrieval_and_answer_ms=int((time.perf_counter() - started) * 1000),
         )
 
         logger.info(

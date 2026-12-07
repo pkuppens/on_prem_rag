@@ -99,10 +99,14 @@ uv run evaluate-rag --dataset path/to/benchmark.json --corpus path/to/documents 
 ```
 
 Each model indexes the corpus into its own temporary store, so the configured store is untouched. The report is keyed by
-model, the table gets a model column and the history gets one row per model and strategy under one run id.
+model, the table gets a model column and the history gets one row per model and strategy under one run id. The table also
+shows the time to index the corpus (`Index ms`) and the mean time per query (`Query ms`), so you can answer both
+"is model X faster than Y?" and "does that cost accuracy?" from one run.
 
-To run the application with a model, set `EMBEDDING_MODEL`. The parameter sets share one model (this one, or that of the default set), and it uses a
-collection of its own, so documents must be uploaded again after switching.
+In the running application the parameter sets name their own embedding models, and every model has a collection of its
+own, so models never mix. Upload with a set (`params_name`) and ask with the same set (`params_name` on `/api/v1/qa` and
+`/api/v1/retrieval/chunks`); a document is found only through the model it was uploaded with. The answer reports the
+`embedding_model` used and `retrieval_and_answer_ms`. To pin every set to one model instead, set `EMBEDDING_MODEL`.
 
 ### Output
 

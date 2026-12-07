@@ -15,6 +15,8 @@ from backend.ingestion.domain.value_objects import Chunk
 from backend.retrieval.domain.interfaces import IVectorStoreWrite
 from backend.retrieval.infrastructure.vector_store_config import (
     VectorStoreConfig,
+    collection_metadata,
+    verify_collection_model,
 )
 
 
@@ -43,8 +45,9 @@ class ChromaVectorStoreWriteAdapter(IVectorStoreWrite):
         self._client = _create_client(config)
         self._collection = self._client.get_or_create_collection(
             name=config.collection_name,
-            metadata={"hnsw:space": "cosine"},
+            metadata=collection_metadata(config.embedding_model),
         )
+        verify_collection_model(self._collection, config.embedding_model)
 
     # ------------------------------------------------------------------
     # IVectorStoreWrite implementation

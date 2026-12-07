@@ -4,6 +4,7 @@ NOTE: This service is being migrated to the Query Service BC.
 Keeping the original implementation for backward compatibility.
 """
 
+from ..config.model_store import collection_name_for
 from ..core.embeddings import query_embeddings
 from ..core.vector_store import get_vector_store_manager
 from ..utils.logging import StructuredLogger
@@ -37,6 +38,6 @@ class QueryService:
             query_text,
             model_name,
             persist_dir=self.vector_store_manager.config.persist_directory,
-            collection_name=self.vector_store_manager.config.collection_name,
+            collection_name=collection_name_for(model_name),  # the vectors of this model only
             top_k=top_k,
         )

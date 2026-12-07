@@ -320,15 +320,14 @@ PARAMETER_SETS: dict[str, RAGParams] = {
 def get_param_set(name: str) -> RAGParams:
     """Return parameter set by name with fallback to default.
 
-    One deployment uses one embedding model, because vectors of different models cannot be compared: every set gets
-    ``EMBEDDING_MODEL``, or the model of the default set when that is not set.
+    Each set names its own embedding model, so models can be compared. ``EMBEDDING_MODEL`` pins every set to one model
+    (for a deployment that wants a single model). Vectors of different models are never mixed: see
+    :mod:`backend.rag_pipeline.config.model_store`.
     """
 
     params = PARAMETER_SETS.get(name, PARAMETER_SETS[DEFAULT_PARAM_SET_NAME])
-    model = os.getenv("EMBEDDING_MODEL") or PARAMETER_SETS[DEFAULT_PARAM_SET_NAME].embedding.model_name
-    if params.embedding.model_name == model:
-        return params
-    return replace(params, embedding=replace(params.embedding, model_name=model))
+    model = os.getenv("EMBEDDING_MODEL")
+    return replace(params, embedding=replace(params.embedding, model_name=model)) if model else params
 
 
 def available_param_sets() -> dict[str, dict[str, Any]]:

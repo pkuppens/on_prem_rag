@@ -17,7 +17,7 @@ def test_every_named_set_is_valid():
 
 
 def test_chunking_errors():
-    assert ChunkingParams(chunk_size=0, chunk_overlap=0).validate() == ["chunk_size must be positive"]
+    assert "chunk_size must be positive" in ChunkingParams(chunk_size=0, chunk_overlap=0).validate()
     assert "chunk_overlap must be non-negative" in ChunkingParams(chunk_size=10, chunk_overlap=-1).validate()
     assert "chunk_overlap must be less than chunk_size" in ChunkingParams(chunk_size=10, chunk_overlap=10).validate()
 

@@ -17,7 +17,7 @@ auth_service = 91
 data_analysis = 79
 evaluation = 97
 guardrails = 86
-ingestion = 90
+ingestion = 91
 llm_gateway = 91
 privacy_guard = 57
 query_service = 95
@@ -27,8 +27,8 @@ stt = 84
 streamlit_app = 100
 "rag_pipeline.api" = 100
 "rag_pipeline.config" = 93
-"rag_pipeline.core" = 74
-"rag_pipeline.services" = 78
+"rag_pipeline.core" = 100
+"rag_pipeline.services" = 96
 "rag_pipeline.utils" = 92
 
 # Per-file floors for the weakest files in priority packages (dotted path below src/backend).

@@ -161,3 +161,23 @@ def test_question_searches_the_collection_of_its_model(monkeypatch):
     assert len(searched) == 2
     assert searched[0] == (model_of["fast"], "documents")  # no set named: the default set
     assert searched[1][0] == model_of["precise"] and searched[1][1] != "documents"
+
+
+class TestStreamingGuards:
+    def test_stream_needs_a_question(self, mock_deps):
+        retrieval, llm = mock_deps
+        orch = QueryOrchestrator(retrieval_service=retrieval, completion_service=llm)
+        with pytest.raises(ValueError, match="Question cannot be empty"):
+            next(orch.generate_answer_stream(" ", [{"text": "x"}]))
+
+    def test_stream_needs_context(self, mock_deps):
+        retrieval, llm = mock_deps
+        orch = QueryOrchestrator(retrieval_service=retrieval, completion_service=llm)
+        with pytest.raises(ValueError, match="Context chunks are required"):
+            next(orch.generate_answer_stream("What?", []))
+
+
+def test_ask_request_accepts_no_strategy():
+    from backend.query_service.api.ask import AskRequest
+
+    assert AskRequest(question="What?").strategy is None

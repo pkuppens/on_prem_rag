@@ -13,21 +13,21 @@ import sys
 # Ensure project is on path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
+from backend.ingestion.infrastructure.vector_store import get_vector_store_write
+from backend.rag_pipeline.config.model_store import store_config_for
 from backend.rag_pipeline.config.parameter_sets import DEFAULT_PARAM_SET_NAME, get_param_set
-from backend.rag_pipeline.config.vector_store import VectorStoreConfig
-from backend.rag_pipeline.core.vector_store import ChromaVectorStoreManager
 
 
 def main() -> int:
     print("=== Chroma Diagnostic ===\n")
-    config = VectorStoreConfig()
+    embed_model = get_param_set(DEFAULT_PARAM_SET_NAME).embedding.model_name
+    config = store_config_for(embed_model)  # each embedding model has a collection of its own
     print(f"CHROMA_HOST: {config.host}")
     print(f"CHROMA_PORT: {config.port}")
     print(f"Collection: {config.collection_name}")
     print()
 
-    manager = ChromaVectorStoreManager(config)
-    coll = manager._collection
+    coll = get_vector_store_write(config)._collection
 
     count = coll.count()
     print(f"Total chunks in collection: {count}")
@@ -38,8 +38,6 @@ def main() -> int:
         return 1
 
     # Get param set used for upload and retrieval
-    params = get_param_set(DEFAULT_PARAM_SET_NAME)
-    embed_model = params.embedding.model_name
     print(f"\nEmbedding model (store + retrieve): {embed_model}")
 
     # Sample documents to see document_name values

@@ -36,7 +36,7 @@ def test_rag_pipeline_imports():
     try:
         from backend.rag_pipeline.file_ingestion import app, start_server
 
-        from backend.rag_pipeline.core.document_loader import DocumentLoader
+        from backend.ingestion.infrastructure.document_loader import DocumentLoader
         from backend.shared.utils.directory_utils import get_uploaded_files_dir
 
         # Verify uploaded_files directory exists

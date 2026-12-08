@@ -13,6 +13,23 @@ if [ "$PRE_PUSH_SELF_TEST" = "1" ]; then
     exit 0
 fi
 
+# Git passes "<local ref> <local sha> <remote ref> <remote sha>" per ref on stdin. A push that only deletes
+# branches (local sha all zeros) carries no code to verify, so skip the checks (#388).
+if [ ! -t 0 ]; then
+    only_deletes=""
+    while read -r _local_ref local_sha _remote_ref _remote_sha; do
+        case "$local_sha" in
+            *[!0]*) only_deletes=no ;;
+            "") ;;
+            *) [ -z "$only_deletes" ] && only_deletes=yes ;;
+        esac
+    done
+    if [ "$only_deletes" = "yes" ]; then
+        echo "[PRE-PUSH] Only deleting refs; nothing to verify."
+        exit 0
+    fi
+fi
+
 echo "[PRE-PUSH] Running pre-push checks..."
 
 project_root=$(git rev-parse --show-toplevel 2>/dev/null)

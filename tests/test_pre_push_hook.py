@@ -54,7 +54,7 @@ def run_hook(tmp_path: Path):
     repo.mkdir()
     env = _environment(fake_bin)
 
-    def run(committed: str, work_in_progress: str = "draft\n"):
+    def run(committed: str, work_in_progress: str = "draft\n", stdin: str = ""):
         (repo / "pyproject.toml").write_bytes(b"[tool.ruff]\nline-length = 132\n")
         (repo / "module.py").write_bytes(committed.encode())
         (repo / "notes.txt").write_bytes(b"original\n")
@@ -65,7 +65,7 @@ def run_hook(tmp_path: Path):
         (repo / "notes.txt").write_bytes(work_in_progress.encode())
         before = _state(repo, env)
 
-        result = subprocess.run(["sh", HOOK.as_posix()], cwd=repo, env=env, capture_output=True, text=True)
+        result = subprocess.run(["sh", HOOK.as_posix()], cwd=repo, env=env, capture_output=True, text=True, input=stdin)
 
         return result, before, _state(repo, env)
 
@@ -92,3 +92,25 @@ def test_pre_push_hook_dirty_code_blocks_push_without_changing_files(run_hook, c
     assert result.returncode == 1
     assert fix_command in result.stdout
     assert after == before
+
+
+ZERO_SHA = "0" * 40
+SOME_SHA = "1" * 40
+
+
+@pytest.mark.parametrize(
+    ("ref_updates", "skipped"),
+    [
+        (f"(delete) {ZERO_SHA} refs/heads/old {SOME_SHA}\n", True),
+        (f"(delete) {ZERO_SHA} refs/heads/a {SOME_SHA}\n(delete) {ZERO_SHA} refs/heads/b {SOME_SHA}\n", True),
+        (f"refs/heads/new {SOME_SHA} refs/heads/new {ZERO_SHA}\n", False),
+        (f"(delete) {ZERO_SHA} refs/heads/old {SOME_SHA}\nrefs/heads/new {SOME_SHA} refs/heads/new {ZERO_SHA}\n", False),
+    ],
+    ids=["one-delete", "two-deletes", "normal-push", "delete-and-push"],
+)
+def test_pre_push_hook_skips_checks_only_when_every_ref_update_is_a_deletion(run_hook, ref_updates, skipped):
+    """A push that only deletes branches is not verified; any push that carries a commit still is (#388)."""
+    result, _, _ = run_hook("VALUE   =   1\n", stdin=ref_updates)
+
+    assert ("Only deleting refs" in result.stdout) is skipped
+    assert result.returncode == (0 if skipped else 1)

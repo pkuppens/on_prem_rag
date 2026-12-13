@@ -3,15 +3,13 @@
 MCP Calendar Server Entry Point
 
 This module allows running the MCP calendar server as a module:
-    python -m mcp.calendar_server
+    python -m mcp_calendar
 
 Author: AI Assistant
 Created: 2025-11-15
 """
 
-import asyncio
-
-from mcp.calendar_server import main
+from mcp_calendar.calendar_server import main_sync
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main_sync()

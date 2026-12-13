@@ -8,7 +8,7 @@ The MCP Calendar Server is a Model Context Protocol (MCP) server that exposes Go
 
 ### Components
 
-1. **MCP Server Core** (`src/mcp/calendar_server.py`)
+1. **MCP Server Core** (`src/mcp_calendar/calendar_server.py`)
    - Implements MCP protocol handlers
    - Manages tool registration and execution
    - Integrates with existing `GoogleCalendarUploader` class
@@ -19,7 +19,7 @@ The MCP Calendar Server is a Model Context Protocol (MCP) server that exposes Go
    - Creates dummy events in December 2024 (out of scope for 2025 WBSO project)
    - Verifies CRUD operations, duplicate detection, and summarization
 
-3. **Test Report Generator** (`src/mcp/test_report_generator.py`)
+3. **Test Report Generator** (`src/mcp_calendar/test_report_generator.py`)
    - Generates markdown test reports
    - Compares test results vs expected outcomes
    - Documents pass/fail status for each operation
@@ -225,7 +225,7 @@ The server uses existing `CalendarEvent` dataclass from `src/wbso/calendar_event
 ### As a Module
 
 ```bash
-python -m mcp.calendar_server
+python -m mcp_calendar
 ```
 
 ### Using Standalone Script
@@ -239,7 +239,7 @@ python scripts/start_mcp_calendar_server.py [--transport stdio|http] [--port POR
 ```bash
 export GOOGLE_CREDENTIALS_PATH=/path/to/credentials.json
 export GOOGLE_TOKEN_PATH=/path/to/token.json
-python -m mcp.calendar_server
+python -m mcp_calendar
 ```
 
 ## Testing
@@ -255,7 +255,7 @@ uv run pytest tests/test_mcp_calendar_server.py -v -m internet
 After running tests, generate a markdown report:
 
 ```bash
-python src/mcp/test_report_generator.py tests/test_results_mcp_calendar.json tests/test_report_mcp_calendar.md
+python src/mcp_calendar/test_report_generator.py tests/test_results_mcp_calendar.json tests/test_report_mcp_calendar.md
 ```
 
 ## Dependencies
@@ -267,9 +267,9 @@ python src/mcp/test_report_generator.py tests/test_results_mcp_calendar.json tes
 
 ## Code Files
 
-- [src/mcp/calendar_server.py](src/mcp/calendar_server.py) - Main MCP server implementation
-- [src/mcp/test_report_generator.py](src/mcp/test_report_generator.py) - Test report generation
-- [src/mcp/__main__.py](src/mcp/__main__.py) - Module entry point
+- [src/mcp_calendar/calendar_server.py](src/mcp_calendar/calendar_server.py) - Main MCP server implementation
+- [src/mcp_calendar/test_report_generator.py](src/mcp_calendar/test_report_generator.py) - Test report generation
+- [src/mcp_calendar/__main__.py](src/mcp_calendar/__main__.py) - Module entry point
 - [tests/test_mcp_calendar_server.py](tests/test_mcp_calendar_server.py) - Integration tests
 - [scripts/start_mcp_calendar_server.py](scripts/start_mcp_calendar_server.py) - Standalone startup script
 

@@ -12,15 +12,17 @@ Epic: EPIC-002 (WBSO Compliance and Documentation)
 import logging
 import sys
 from pathlib import Path
+from typing import TextIO
 
 
-def setup_logging(level: int = logging.INFO, log_file: Path = None) -> logging.Logger:
+def setup_logging(level: int = logging.INFO, log_file: Path = None, stream: TextIO = None) -> logging.Logger:
     """
     Set up centralized logging configuration for WBSO module.
 
     Args:
         level: Logging level (default: INFO)
         log_file: Optional log file path
+        stream: Console stream (default: stdout)
 
     Returns:
         Configured logger instance
@@ -36,7 +38,7 @@ def setup_logging(level: int = logging.INFO, log_file: Path = None) -> logging.L
     logger.handlers.clear()
 
     # Console handler
-    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler = logging.StreamHandler(stream or sys.stdout)
     console_handler.setLevel(level)
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)

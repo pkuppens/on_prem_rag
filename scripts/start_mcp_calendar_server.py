@@ -17,7 +17,7 @@ import asyncio
 import os
 import sys
 
-from mcp.calendar_server import main
+from mcp_calendar.calendar_server import main
 
 
 def parse_arguments():
@@ -59,20 +59,21 @@ def main_cli():
     if args.token_path:
         os.environ["GOOGLE_TOKEN_PATH"] = args.token_path
 
-    print("Starting MCP Calendar Server...")
-    print(f"Transport: {args.transport}")
+    # stdout carries the MCP protocol, so messages go to stderr
+    print("Starting MCP Calendar Server...", file=sys.stderr)
+    print(f"Transport: {args.transport}", file=sys.stderr)
     if args.transport == "http":
-        print(f"Port: {args.port}")
-        print("Note: HTTP transport is not yet implemented, using stdio")
-    print()
+        print(f"Port: {args.port}", file=sys.stderr)
+        print("Note: HTTP transport is not yet implemented, using stdio", file=sys.stderr)
+    print(file=sys.stderr)
 
     # Run the server
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\nShutting down server...")
+        print("\nShutting down server...", file=sys.stderr)
     except Exception as e:
-        print(f"Error starting server: {e}")
+        print(f"Error starting server: {e}", file=sys.stderr)
         sys.exit(1)
 
 

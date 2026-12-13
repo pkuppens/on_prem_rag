@@ -24,9 +24,10 @@ except ImportError:
     from backports.zoneinfo import ZoneInfo
 
 # MCP imports
-from mcp.server import Server
+import jsonschema
+from mcp.server import Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
-from mcp.types import TextContent, Tool
+from mcp.types import CallToolRequestParams, CallToolResult, ListToolsResult, PaginatedRequestParams, TextContent
 
 # Google Calendar API imports
 try:
@@ -39,17 +40,15 @@ except ImportError as e:
     raise ImportError(f"Google Calendar API dependencies not installed: {e}") from e
 
 # WBSO imports
+from mcp_calendar.tool_definitions import TOOLS
 from wbso.calendar_event import CalendarEvent
-from wbso.logging_config import get_logger
+from wbso.logging_config import get_logger, setup_logging
 from wbso.upload import SCOPES, GoogleCalendarUploader
 
 logger = get_logger("mcp.calendar_server")
 
 # Amsterdam timezone (handles DST automatically)
 AMSTERDAM_TZ = ZoneInfo("Europe/Amsterdam")
-
-# Initialize MCP server
-app = Server("calendar-server")
 
 # Global calendar service instance
 _calendar_service = None
@@ -175,156 +174,53 @@ def get_uploader():
     return _uploader
 
 
-@app.list_tools()
-async def list_tools() -> List[Tool]:
-    """List all available MCP tools."""
-    return [
-        Tool(
-            name="list_calendars",
-            description="List all accessible Google Calendars with their IDs, names, and access roles.",
-            inputSchema={
-                "type": "object",
-                "properties": {},
-            },
-        ),
-        Tool(
-            name="read_calendar_events",
-            description="Read calendar events by calendar name, date range, or calendar ID. Returns list of events with full details.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "calendar_id": {"type": "string", "description": "Calendar ID (optional, defaults to WBSO calendar)"},
-                    "calendar_name": {"type": "string", "description": "Calendar name to filter by (optional)"},
-                    "start_date": {"type": "string", "description": "Start date in ISO format (YYYY-MM-DD or ISO datetime)"},
-                    "end_date": {"type": "string", "description": "End date in ISO format (YYYY-MM-DD or ISO datetime)"},
-                },
-            },
-        ),
-        Tool(
-            name="summarize_calendar_events",
-            description="Summarize calendar events with total count, number of unique days, and total hours.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "calendar_id": {"type": "string", "description": "Calendar ID (optional, defaults to WBSO calendar)"},
-                    "calendar_name": {"type": "string", "description": "Calendar name to filter by (optional)"},
-                    "start_date": {"type": "string", "description": "Start date in ISO format (YYYY-MM-DD or ISO datetime)"},
-                    "end_date": {"type": "string", "description": "End date in ISO format (YYYY-MM-DD or ISO datetime)"},
-                },
-            },
-        ),
-        Tool(
-            name="create_calendar_event",
-            description="Create a calendar event (dummy for testing). Returns event object that can be written to calendar.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "summary": {"type": "string", "description": "Event title/summary"},
-                    "start_time": {"type": "string", "description": "Start time in ISO datetime format"},
-                    "end_time": {"type": "string", "description": "End time in ISO datetime format"},
-                    "description": {"type": "string", "description": "Event description (optional)"},
-                    "calendar_id": {"type": "string", "description": "Target calendar ID (optional)"},
-                    "location": {"type": "string", "description": "Event location (optional)"},
-                    "extended_properties": {
-                        "type": "object",
-                        "description": "Extended properties for WBSO metadata (optional)",
-                    },
-                },
-                "required": ["summary", "start_time", "end_time"],
-            },
-        ),
-        Tool(
-            name="write_calendar_events",
-            description="Write created calendar events directly to the calendar. Accepts list of event objects.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "events": {
-                        "type": "array",
-                        "description": "List of event objects to write (from create_calendar_event or external)",
-                        "items": {"type": "object"},
-                    },
-                    "calendar_id": {"type": "string", "description": "Target calendar ID (optional)"},
-                },
-                "required": ["events"],
-            },
-        ),
-        Tool(
-            name="detect_duplicates_conflicts",
-            description="Detect duplicate events and conflicts (overlapping events) in calendar.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "calendar_id": {"type": "string", "description": "Target calendar ID (optional)"},
-                    "start_date": {"type": "string", "description": "Date range start in ISO format"},
-                    "end_date": {"type": "string", "description": "Date range end in ISO format"},
-                    "events": {
-                        "type": "array",
-                        "description": "Optional list of events to check against existing calendar events",
-                        "items": {"type": "object"},
-                    },
-                },
-            },
-        ),
-        Tool(
-            name="edit_calendar_event",
-            description="Edit an existing calendar event. Updates specified fields.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "calendar_id": {"type": "string", "description": "Target calendar ID (optional)"},
-                    "event_id": {"type": "string", "description": "Event ID to update"},
-                    "updates": {
-                        "type": "object",
-                        "description": "Dictionary of fields to update (summary, description, start, end, etc.)",
-                    },
-                },
-                "required": ["event_id", "updates"],
-            },
-        ),
-        Tool(
-            name="delete_calendar_event",
-            description="Delete a calendar event by ID.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "calendar_id": {"type": "string", "description": "Target calendar ID (optional)"},
-                    "event_id": {"type": "string", "description": "Event ID to delete"},
-                },
-                "required": ["event_id"],
-            },
-        ),
-    ]
-
-
-@app.call_tool()
-async def call_tool(name: str, arguments: Dict[str, Any]) -> List[TextContent]:
-    """Handle tool calls."""
+async def call_tool(name: str, arguments: Dict[str, Any]) -> str:
+    """Run one tool and return its result as JSON text. A failure inside a tool is reported in that JSON."""
+    handlers = {
+        "list_calendars": lambda _: handle_list_calendars(),
+        "read_calendar_events": handle_read_calendar_events,
+        "summarize_calendar_events": handle_summarize_calendar_events,
+        "create_calendar_event": handle_create_calendar_event,
+        "write_calendar_events": handle_write_calendar_events,
+        "detect_duplicates_conflicts": handle_detect_duplicates_conflicts,
+        "edit_calendar_event": handle_edit_calendar_event,
+        "delete_calendar_event": handle_delete_calendar_event,
+    }
     try:
-        if name == "list_calendars":
-            result = await handle_list_calendars()
-        elif name == "read_calendar_events":
-            result = await handle_read_calendar_events(arguments)
-        elif name == "summarize_calendar_events":
-            result = await handle_summarize_calendar_events(arguments)
-        elif name == "create_calendar_event":
-            result = await handle_create_calendar_event(arguments)
-        elif name == "write_calendar_events":
-            result = await handle_write_calendar_events(arguments)
-        elif name == "detect_duplicates_conflicts":
-            result = await handle_detect_duplicates_conflicts(arguments)
-        elif name == "edit_calendar_event":
-            result = await handle_edit_calendar_event(arguments)
-        elif name == "delete_calendar_event":
-            result = await handle_delete_calendar_event(arguments)
-        else:
+        if name not in handlers:
             raise ValueError(f"Unknown tool: {name}")
-
-        return [TextContent(type="text", text=json.dumps(result, indent=2, default=str))]
+        result = await handlers[name](arguments)
+        return json.dumps(result, indent=2, default=str)
     except Exception as e:
         logger.error(f"Error in tool {name}: {e}", exc_info=True)
-        error_result = {"error": str(e), "tool": name}
-        return [TextContent(type="text", text=json.dumps(error_result, indent=2))]
+        return json.dumps({"error": str(e), "tool": name}, indent=2)
+
+
+async def on_list_tools(context: ServerRequestContext, params: PaginatedRequestParams | None) -> ListToolsResult:
+    """List all available MCP tools."""
+    return ListToolsResult(tools=TOOLS)
+
+
+async def on_call_tool(context: ServerRequestContext, params: CallToolRequestParams) -> CallToolResult:
+    """Check the arguments against the tool's input schema, then run the tool.
+
+    The low-level MCP server does not validate arguments itself.
+    """
+    arguments = params.arguments or {}
+    schema = next((tool.input_schema for tool in TOOLS if tool.name == params.name), None)
+    if schema is not None:
+        try:
+            jsonschema.validate(instance=arguments, schema=schema)
+        except jsonschema.ValidationError as e:
+            message = f"Input validation error: {e.message}"
+            return CallToolResult(content=[TextContent(type="text", text=message)], is_error=True)
+
+    text = await call_tool(params.name, arguments)
+    return CallToolResult(content=[TextContent(type="text", text=text)])
+
+
+# Initialize MCP server
+app = Server("calendar-server", on_list_tools=on_list_tools, on_call_tool=on_call_tool)
 
 
 async def handle_list_calendars() -> Dict[str, Any]:
@@ -833,6 +729,9 @@ async def handle_delete_calendar_event(arguments: Dict[str, Any]) -> Dict[str, A
 
 async def main():
     """Main entry point for MCP server."""
+    # stdout carries the MCP protocol, so log to stderr
+    setup_logging(stream=sys.stderr)
+
     # Log startup information to stderr (stdio is used for MCP protocol)
     print("=" * 70, file=sys.stderr)
     print("MCP Calendar Server - Starting", file=sys.stderr)

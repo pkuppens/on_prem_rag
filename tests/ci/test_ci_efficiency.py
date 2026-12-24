@@ -19,10 +19,6 @@ def run_lines(job: str) -> str:
     return "\n".join(step.get("run", "") for step in workflow()["jobs"][job]["steps"])
 
 
-def locked_version(package: str) -> str:
-    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
-    return next(entry["version"] for entry in lock["package"] if entry["name"] == package)
-
 
 def test_ci_lint_job_verifies_without_modifying_files():
     """The lint job can fail on unclean code, because it never fixes or formats first (#288)."""
@@ -34,13 +30,15 @@ def test_ci_lint_job_verifies_without_modifying_files():
     assert not re.search(r"ruff check --fix|ruff format \.", commands)
 
 
-def test_pre_commit_ruff_version_matches_the_lockfile():
+def test_pre_commit_runs_the_locked_ruff():
     """Developers and CI judge code with the same ruff version (#288)."""
     config = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
 
-    revision = next(repo["rev"] for repo in config["repos"] if repo["repo"].endswith("ruff-pre-commit"))
+    hooks = {hook["id"]: hook for repo in config["repos"] for hook in repo["hooks"]}
 
-    assert revision == f"v{locked_version('ruff')}"
+    for hook_id in ("ruff", "ruff-format"):
+        assert hooks[hook_id]["entry"].startswith("uv run --frozen ruff ")
+    assert not any("ruff-pre-commit" in repo["repo"] for repo in config["repos"])
 
 
 def test_lockfile_installs_no_cuda_libraries_on_linux():

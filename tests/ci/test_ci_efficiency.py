@@ -19,7 +19,6 @@ def run_lines(job: str) -> str:
     return "\n".join(step.get("run", "") for step in workflow()["jobs"][job]["steps"])
 
 
-
 def test_ci_lint_job_verifies_without_modifying_files():
     """The lint job can fail on unclean code, because it never fixes or formats first (#288)."""
     commands = run_lines("lint")

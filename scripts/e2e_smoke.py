@@ -88,6 +88,14 @@ def ollama_models(url: str) -> list[str] | None:
         return None
 
 
+def main_checkout() -> Path:
+    """The repository's main checkout, also when ROOT is a linked worktree."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True
+    )
+    return Path(result.stdout.strip()).parent if result.returncode == 0 else ROOT
+
+
 def ensure_ollama(url: str) -> list[str]:
     """Make sure Ollama answers on ``url``; start `ollama serve` if it is installed but not running."""
     if (models := ollama_models(url)) is not None:
@@ -114,6 +122,8 @@ def ensure_ollama(url: str) -> list[str]:
     env = {**os.environ, "OLLAMA_HOST": urlparse(url).netloc}
     subprocess.Popen(
         [binary, "serve"],
+        # The server outlives this script; in a linked worktree it would keep that folder locked (#398).
+        cwd=main_checkout(),
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

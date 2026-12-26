@@ -118,20 +118,34 @@ class PIIType:
         return list(re.finditer(self.pattern, text, re.IGNORECASE))
 
 
-# PII Type Registry - defines all PII types and how to handle them
+# Building blocks for the patterns. Matching ignores case; ``(?-i:...)`` marks the parts where a capital is required.
+_PARTICLES = r"(?:(?:van|de|den|der|het|ter|ten|te|'t)[ \t]+)*"
+_WORD_REST = r"[^\W\d_]*(?:['’-][^\W\d_]+)*"
+_CAPITAL = r"(?-i:[A-ZÀ-ÖØ-Þ])"
+_MONTHS = r"(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)"
+
+# A title, then initials, particles and one word in any case, then any further capitalised words. Over-masks a capitalised
+# word that follows the name, which is preferred over leaking a second surname.
+_NAME_PATTERN = (
+    r"(?:dhr\.|mevr\.|de heer|mevrouw)\s+"
+    r"(?:[A-Z]\.[ \t]*)*" + _PARTICLES + r"[^\W\d_]" + _WORD_REST + r"(?:[ \t]+" + _PARTICLES + _CAPITAL + _WORD_REST + r")*"
+)
+
+# Only known first parts of a street name: any capitalised word would also swallow "Woont" in "Woont Kerkweg 4".
+_STREET_PREFIX = (
+    r"(?:(?-i:Van|De|Den|Der|Het|Sint|St\.|Prins|Prinses|Koning|Koningin|Burgemeester|Professor|Prof\.|Dr\.)[ \t]+"
+    + _PARTICLES
+    + r")*"
+)
+
+# PII Type Registry - defines all PII types and how to handle them. Patterns are applied in this order.
 PII_TYPES: dict[PIICategory, PIIType] = {
     PIICategory.NAME: PIIType(
         category=PIICategory.NAME,
         cloud_safety=CloudSafety.NEVER,
         description="Personal names including first, last, maiden names",
         examples=("Jan de Vries", "mevr. Jansen", "dhr. Bakker"),
-        # Pattern matches Dutch name prefixes and capitalized names
-        pattern=(
-            r"(?:dhr\.|mevr\.|de heer|mevrouw)\s+"
-            r"[A-Z][a-zA-Zéèëïöüáàâäîôû]+"
-            r"(?:\s+(?:van|de|den|der|het|'t)\s+)?"
-            r"[A-Z]?[a-zA-Zéèëïöüáàâäîôû]*"
-        ),
+        pattern=_NAME_PATTERN,
         transform_token="[PERSOON]",
     ),
     PIICategory.BSN: PIIType(
@@ -142,6 +156,14 @@ PII_TYPES: dict[PIICategory, PIIType] = {
         # Basic 9-digit pattern; real implementation needs 11-proof validation
         pattern=r"\b\d{9}\b",
         transform_token="[BSN]",
+    ),
+    PIICategory.DATE_SPECIFIC: PIIType(
+        category=PIICategory.DATE_SPECIFIC,
+        cloud_safety=CloudSafety.AFTER_TRANSFORM,
+        description="Specific dates that could identify events",
+        examples=("op 14 maart 2024", "sinds 1 januari"),
+        pattern=r"(?<!geboren )\b(?:op|sinds|vanaf|tot)\s+\d{1,2}\s+" + _MONTHS + r"(?:\s+\d{4})?\b",
+        transform_token="[DATUM]",  # Transform to relative or season
     ),
     PIICategory.DOB_EXACT: PIIType(
         category=PIICategory.DOB_EXACT,
@@ -164,7 +186,11 @@ PII_TYPES: dict[PIICategory, PIIType] = {
         description="Street address with house number",
         examples=("Hoofdstraat 123", "Kerkweg 45a", "Van Goghplein 7"),
         # Matches Dutch street name patterns
-        pattern=r"[A-Z][a-zA-Z]+(?:straat|weg|laan|plein|gracht|singel|kade|dijk|pad|hof|steeg|dreef|park|markt)\s+\d+\s*[a-zA-Z]?",
+        pattern=(
+            _STREET_PREFIX
+            + r"[A-Z][a-zA-Z]+(?:straat|weg|laan|plein|gracht|singel|kade|dijk|pad|hof|steeg|dreef|park|markt)"
+            + r"\s+\d+(?:[ \t]?[a-zA-Z]\b)?"
+        ),
         transform_token="[ADRES]",
     ),
     PIICategory.POSTAL_CODE: PIIType(
@@ -172,7 +198,8 @@ PII_TYPES: dict[PIICategory, PIIType] = {
         cloud_safety=CloudSafety.AFTER_TRANSFORM,
         description="Dutch postal code (4 digits + 2 letters)",
         examples=("1234 AB", "5678CD"),
-        pattern=r"\b\d{4}\s?[A-Z]{2}\b",
+        # Lowercase units and short words after four digits ("1000 mg", "2024 is") are not postal codes
+        pattern=r"\b\d{4}\s?(?!(?-i:mg|ml|kg|iu|ie|is|in|en|of|op|om|te|na)\b)[A-Z]{2}\b",
         transform_token="[REGIO]",  # Transform to first 2 digits only
     ),
     PIICategory.PHONE: PIIType(
@@ -196,7 +223,11 @@ PII_TYPES: dict[PIICategory, PIIType] = {
         cloud_safety=CloudSafety.AFTER_TRANSFORM,
         description="Exact age - can be generalized to decade",
         examples=("72 jaar", "leeftijd: 45", "45-jarige"),
-        pattern=r"\b(\d{1,3})\s*(?:jaar|jarige?)\b",
+        # A duration ("10 jaar diabetes") looks the same as an age and is masked too
+        pattern=(
+            r"\b(?:leeftijd[ \t]*:?[ \t]*\d{1,3}\b(?:[\s-]*(?:jaar|jarige?)\b)?"
+            r"|\d{1,3}[\s-]*(?:jaar|jarige?)\b)"
+        ),
         transform_token="[LEEFTIJD]",  # Transform to decade: 72 → "70+"
     ),
     PIICategory.PATIENT_ID: PIIType(
@@ -204,20 +235,9 @@ PII_TYPES: dict[PIICategory, PIIType] = {
         cloud_safety=CloudSafety.NEVER,
         description="Patient or medical record number",
         examples=("patiëntnummer 12345", "MRN: A123456"),
-        pattern=r"(?:pati[eë]nt(?:nummer|id|nr)|MRN|dossier(?:nummer|nr)?)[:\s]*[A-Za-z0-9-]+",
+        # The number must contain a digit, so "dossier bevat" is left alone
+        pattern=r"(?:pati[eë]nt(?:nummer|id|nr)|MRN|dossier(?:nummer|nr)?)[:\s]*(?:is[ \t]+)?[A-Za-z-]*\d[A-Za-z0-9-]*",
         transform_token="[PATIENTNR]",
-    ),
-    PIICategory.DATE_SPECIFIC: PIIType(
-        category=PIICategory.DATE_SPECIFIC,
-        cloud_safety=CloudSafety.AFTER_TRANSFORM,
-        description="Specific dates that could identify events",
-        examples=("op 14 maart 2024", "sinds 1 januari"),
-        pattern=(
-            r"\b(?:op|sinds|vanaf|tot)\s+\d{1,2}\s+"
-            r"(?:januari|februari|maart|april|mei|juni|juli|augustus|"
-            r"september|oktober|november|december)(?:\s+\d{4})?\b"
-        ),
-        transform_token="[DATUM]",  # Transform to relative or season
     ),
 }
 

@@ -1,0 +1,82 @@
+"""Pattern redaction: what is masked, what is left alone and where it is only partial (#401).
+
+Scenarios of openspec/specs/privacy-redaction/spec.md. All personal data is fictitious.
+"""
+
+import pytest
+
+from backend.query_service.adapters.privacy_guard import PrivacyGuardAdapter
+
+
+def redact(text: str) -> str:
+    return PrivacyGuardAdapter().sanitize(text)[0]
+
+
+@pytest.mark.requirement("privacy-redaction", "Titled name")
+@pytest.mark.parametrize(
+    "name",
+    [
+        "dhr. de Vries",
+        "dhr. de vries",
+        "dhr. J. de Vries",
+        "dhr. Jan Bakker",
+        "mevrouw de Groot-Janssen",
+        "mevr. van der Berg",
+        "De heer Van 't Hof",
+        "mevrouw jansen",
+    ],
+)
+def test_titled_name_is_masked_whole(name):
+    assert redact(f"{name} heeft koorts.") == "[PERSOON] heeft koorts."
+
+
+@pytest.mark.requirement("privacy-redaction", "Age")
+@pytest.mark.parametrize("age", ["72 jaar", "45-jarige", "leeftijd: 45", "leeftijd 45 jaar"])
+def test_age_is_masked(age):
+    assert redact(f"Man, {age}, met koorts") == "Man, [LEEFTIJD], met koorts"
+
+
+@pytest.mark.requirement("privacy-redaction", "Street address")
+@pytest.mark.parametrize("address", ["Hoofdstraat 12", "Kerkweg 45a", "Kerkweg 45 a", "Van Goghplein 7", "Prins Hendrikkade 20"])
+def test_street_address_is_masked_without_touching_the_next_word(address):
+    assert redact(f"Adres: {address} is bekend") == "Adres: [ADRES] is bekend"
+
+
+@pytest.mark.requirement("privacy-redaction", "Patient number")
+@pytest.mark.parametrize("number", ["patiëntnummer 12345", "patiëntnummer is 12345", "MRN: A123456", "dossiernr: 2024-001"])
+def test_patient_number_is_masked(number):
+    assert redact(f"Zie {number}.") == "Zie [PATIENTNR]."
+
+
+@pytest.mark.requirement("privacy-redaction", "Date")
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Opname op 14 maart 2024", "Opname [DATUM]"),
+        ("Klachten sinds 1 januari", "Klachten [DATUM]"),
+        ("geboren op 14 februari 1953", "geboren op [GEBOORTEDATUM]"),
+    ],
+)
+def test_date_gets_the_matching_placeholder(text, expected):
+    assert redact(text) == expected
+
+
+@pytest.mark.requirement("privacy-redaction", "Clinical text is kept")
+@pytest.mark.parametrize(
+    "text", ["1000 mg paracetamol", "in 2024 is gestart", "het dossier bevat niets", "de patiëntidentificatie ontbreekt"]
+)
+def test_clinical_text_is_kept(text):
+    assert redact(text) == text
+
+
+@pytest.mark.requirement("privacy-redaction", "Partial address")
+def test_unknown_street_prefix_is_reported_without_the_text():
+    redacted, metadata = PrivacyGuardAdapter().sanitize("Anne Frankstraat 3")
+
+    assert redacted == "Anne [ADRES]"
+    assert metadata["warnings"] == ["possible partial address"]
+
+
+@pytest.mark.requirement("privacy-redaction", "Partial address")
+def test_complete_redaction_has_no_warning():
+    assert PrivacyGuardAdapter().sanitize("Adres: Van Goghplein 7")[1]["warnings"] == []

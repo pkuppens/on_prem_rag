@@ -7,8 +7,14 @@ Redaction of personal data before the query service sends a prompt to a cloud la
 
 Detection is by pattern (titled names, BSN-like numbers, dates, street addresses, postal codes, Dutch phone numbers,
 e-mail addresses, ages, patient numbers). It reduces what leaves the premises and does not guarantee that no personal
-data does: a name without a title, for example, is not recognised. `DATA_SOVEREIGNTY_MODE=strict` rules out cloud
-models altogether.
+data does. `DATA_SOVEREIGNTY_MODE=strict` rules out cloud models altogether.
+
+Known limitations:
+
+- A name without a title is not recognised, nor are `meneer`, `Dhr` without a period, or English titles and ages.
+- A capitalised word after a titled name is masked with it.
+- A street name with an unknown first part (`Anne Frankstraat`) is masked only partly; a warning is logged.
+- A duration (`10 jaar`) is masked like an age; any 9 digits count as a BSN.
 
 ## Requirements
 
@@ -31,3 +37,43 @@ When `LLM_BACKEND` names a cloud backend, the query service SHALL replace detect
 
 - **WHEN** `PII_REDACTION_ENABLED=false`
 - **THEN** the prompt is sent unchanged
+
+### Requirement: Detected formats are masked whole
+
+Redaction SHALL replace the whole of a detected value with the placeholder of its category, and SHALL leave the
+surrounding clinical text unchanged.
+
+#### Scenario: Titled name
+
+- **WHEN** a name follows a title, with or without initials, particles or a second surname
+- **THEN** the whole name is replaced
+
+#### Scenario: Age
+
+- **WHEN** an age is written as `72 jaar`, `45-jarige` or `leeftijd: 45`
+- **THEN** it is replaced
+
+#### Scenario: Street address
+
+- **WHEN** a street name with a house number is present, including known first parts such as `Van` or `Prins`
+- **THEN** it is replaced and the next word is unchanged
+
+#### Scenario: Partial address
+
+- **WHEN** a capitalised word remains in front of a replaced address
+- **THEN** a warning is reported without the text
+
+#### Scenario: Patient number
+
+- **WHEN** a patient or record number follows its label
+- **THEN** the number is replaced
+
+#### Scenario: Date
+
+- **WHEN** a date follows `op`, `sinds`, `vanaf` or `tot`, or is a date of birth
+- **THEN** it gets the date or date-of-birth placeholder
+
+#### Scenario: Clinical text is kept
+
+- **WHEN** the text holds dosages, years or words such as `dossier` without a number
+- **THEN** it is unchanged

@@ -7,6 +7,7 @@ BC types (AnonymizedText, PIIDetection) and converts results back.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 from backend.llm_gateway.infrastructure.config import CLOUD_BACKENDS, get_llm_config
@@ -18,6 +19,9 @@ from backend.rag_pipeline.utils.logging import StructuredLogger
 __all__ = ["PrivacyGuardAdapter", "redact_for_cloud"]
 
 logger = StructuredLogger(__name__)
+
+# A capitalised word left in front of a masked address can be the start of the street name ("Anne [ADRES]")
+_PARTIAL_ADDRESS = re.compile(r"\b[A-ZÀ-ÖØ-Þ][^\W\d_]+[ \t]+\[ADRES\]")
 
 
 def redact_for_cloud(prompt: str) -> str:
@@ -33,6 +37,8 @@ def redact_for_cloud(prompt: str) -> str:
     redacted, found = PrivacyGuardAdapter().sanitize(prompt)
     if found["pii_detected"]:
         logger.info("PII redacted before the cloud model", count=found["pii_detected"])
+    for warning in found["warnings"]:
+        logger.warning("Redaction before the cloud model may be incomplete", reason=warning)
     return redacted
 
 
@@ -53,7 +59,7 @@ class PrivacyGuardAdapter(IPrivacySanitizer):
             scope: Optional scope context (unused in basic implementation).
 
         Returns:
-            Tuple of (sanitized_text, metadata).
+            Tuple of (sanitized_text, metadata). ``metadata["warnings"]`` names ambiguities, never the text itself.
         """
         from backend.privacy_guard.domain.value_objects import PII_TYPES
 
@@ -76,6 +82,7 @@ class PrivacyGuardAdapter(IPrivacySanitizer):
             "pii_detected": len(detections),
             "detections": detections,
             "original_hash": hash_text(text),
+            "warnings": ["possible partial address"] if _PARTIAL_ADDRESS.search(sanitized) else [],
         }
 
         return sanitized, metadata

@@ -3,8 +3,11 @@
 Scenarios of openspec/specs/privacy-redaction/spec.md. All personal data is fictitious.
 """
 
+from unittest.mock import patch
+
 import pytest
 
+from backend.query_service.adapters import privacy_guard
 from backend.query_service.adapters.privacy_guard import PrivacyGuardAdapter
 
 
@@ -80,3 +83,15 @@ def test_unknown_street_prefix_is_reported_without_the_text():
 @pytest.mark.requirement("privacy-redaction", "Partial address")
 def test_complete_redaction_has_no_warning():
     assert PrivacyGuardAdapter().sanitize("Adres: Van Goghplein 7")[1]["warnings"] == []
+
+
+@pytest.mark.requirement("privacy-redaction", "Partial address")
+def test_partial_address_logs_a_warning_without_the_address(monkeypatch):
+    monkeypatch.delenv("PII_REDACTION_ENABLED", raising=False)
+    monkeypatch.setenv("LLM_BACKEND", "openai")
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+
+    with patch.object(privacy_guard.logger, "warning") as warning:
+        privacy_guard.redact_for_cloud("Anne Frankstraat 3")
+
+    warning.assert_called_once_with("Redaction before the cloud model may be incomplete", reason="possible partial address")

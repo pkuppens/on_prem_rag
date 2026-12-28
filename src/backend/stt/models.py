@@ -85,6 +85,9 @@ class CorrectionResult(BaseModel):
         default_factory=list,
         description="Medical terms from glossary that were recognized/corrected",
     )
+    rejected_reason: str | None = Field(
+        default=None, description="Why the correction was discarded; the corrected text then equals the original"
+    )
 
 
 class STTResponse(BaseModel):

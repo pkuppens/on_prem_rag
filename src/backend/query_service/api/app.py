@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.rag_pipeline.config.llm_config import check_data_sovereignty
 from backend.rag_pipeline.utils.logging import StructuredLogger
 
-from . import ask, chat, documents, health, metrics, parameters, query, stt, websocket
+from . import ask, chat, conversations, documents, health, metrics, parameters, query, stt, websocket
 from .exception_handlers import http_exception_handler, validation_exception_handler
 
 # Fail fast: refuse to start if a cloud LLM backend is used in strict mode.
@@ -69,5 +69,6 @@ app.include_router(documents.router)
 app.include_router(query.router)
 app.include_router(ask.router)
 app.include_router(chat.router)
+app.include_router(conversations.router)
 app.include_router(stt.router)
 app.include_router(websocket.router)

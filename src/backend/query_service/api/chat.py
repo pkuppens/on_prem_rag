@@ -18,6 +18,7 @@ from backend.rag_pipeline.config.llm_config import get_llm_config
 from backend.rag_pipeline.core.llm_providers import ModelNotFoundError
 from backend.rag_pipeline.utils.logging import StructuredLogger
 
+from . import conversations
 from .errors import model_unavailable_detail
 from .exception_handlers import INTERNAL_ERROR
 from .metrics import get_metrics
@@ -25,6 +26,7 @@ from .permissions import MAY_ASK
 
 logger = StructuredLogger(__name__)
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
+NO_INFORMATION = "I couldn't find relevant information to answer your question."
 
 orchestrator = QueryOrchestrator(audit_trail=AuditTrailAdapter(), prompt_filter=redact_for_cloud)
 
@@ -50,6 +52,22 @@ class ChatRequest(BaseModel):
         default=False,
         description="When True (stream only), skip RAG retrieval and stream LLM response directly.",
     )
+    conversation_id: str | None = Field(
+        default=None,
+        description="Continue a stored conversation: earlier messages come from the store, only the last message is used.",
+    )
+
+
+def _history(payload: ChatRequest) -> list[dict[str, str]]:
+    """Earlier messages: from the stored conversation when one is named, otherwise from the request."""
+    if payload.conversation_id:
+        return conversations.owned_conversation(payload.conversation_id).messages
+    return [{"role": m.role, "content": m.content} for m in payload.messages[:-1]]
+
+
+def _remember(conversation_id: str | None, question: str, answer: str) -> None:
+    if conversation_id:
+        conversations.store.append(conversation_id, question, answer)
 
 
 def _sources(chunks: list[dict]) -> list[dict]:
@@ -94,12 +112,12 @@ async def chat(payload: ChatRequest) -> ChatResponse:
     if not question:
         raise HTTPException(status_code=400, detail="Last message content must not be empty")
 
+    history = _history(payload)
+
     try:
         get_metrics().record_query()
         llm_config = get_llm_config()
         logger.info("Chat query", question=question, llm_backend=llm_config.backend_model_pair)
-
-        history = [{"role": m.role, "content": m.content} for m in payload.messages[:-1]]
 
         query_id = new_query_id()
         chunks = orchestrator.retrieve_relevant_chunks(
@@ -110,8 +128,9 @@ async def chat(payload: ChatRequest) -> ChatResponse:
         )
 
         if not chunks:
+            _remember(payload.conversation_id, question, NO_INFORMATION)
             return ChatResponse(
-                answer="I couldn't find relevant information to answer your question.",
+                answer=NO_INFORMATION,
                 sources=[],
                 confidence="low",
                 chunks_retrieved=0,
@@ -124,6 +143,7 @@ async def chat(payload: ChatRequest) -> ChatResponse:
 
         avg_sim = sum(c["similarity_score"] for c in chunks) / len(chunks)
         confidence = "high" if avg_sim > 0.8 else "medium" if avg_sim > 0.6 else "low"
+        _remember(payload.conversation_id, question, answer.strip())
 
         return ChatResponse(
             answer=answer.strip(),
@@ -173,7 +193,7 @@ def _stream_chat_events(
         question, top_k=top_k, similarity_threshold=similarity_threshold, query_id=query_id
     )
     if not chunks:
-        yield _format_sse({"type": "answer", "content": "I couldn't find relevant information to answer your question."})
+        yield _format_sse({"type": "answer", "content": NO_INFORMATION})
         yield _format_sse({"type": "sources", "sources": [], "chunks_retrieved": 0})
         return
 
@@ -191,12 +211,19 @@ def _stream_chat_response(
     similarity_threshold: float,
     *,
     direct: bool = False,
+    conversation_id: str | None = None,
 ) -> Generator[str, None, None]:
     """Yield SSE events for a streaming chat response; the last event is always ``done``."""
     llm_config = get_llm_config()
     logger.info("Chat stream started", question=question, backend=llm_config.backend_model_pair, direct=direct)
+    answer: list[str] = []
     try:
-        yield from _stream_chat_events(question, history, top_k, similarity_threshold, direct)
+        for event in _stream_chat_events(question, history, top_k, similarity_threshold, direct):
+            data = json.loads(event.removeprefix("data: "))
+            if data["type"] in ("token", "answer"):
+                answer.append(data["content"])
+            yield event
+        _remember(conversation_id, question, "".join(answer).strip())
     except Exception as e:
         # The response status is already sent, so the failure has to be an event.
         logger.error("Chat stream failed", question=question, error=str(e))
@@ -216,8 +243,8 @@ async def chat_stream(payload: ChatRequest) -> StreamingResponse:
     if not question:
         raise HTTPException(status_code=400, detail="Last message content must not be empty")
 
+    history = _history(payload)
     get_metrics().record_query()
-    history = [{"role": m.role, "content": m.content} for m in payload.messages[:-1]]
 
     return StreamingResponse(
         _stream_chat_response(
@@ -226,6 +253,7 @@ async def chat_stream(payload: ChatRequest) -> StreamingResponse:
             top_k=payload.top_k,
             similarity_threshold=payload.similarity_threshold,
             direct=payload.direct,
+            conversation_id=payload.conversation_id,
         ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},

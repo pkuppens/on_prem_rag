@@ -5,7 +5,7 @@
 **Portfolio (delivery):** [EPIC-001](../../project/portfolio/epics/EPIC-001.md), [FEAT-001](../../project/program/features/FEAT-001.md)–[FEAT-006](../../project/program/features/FEAT-006.md).
 
 Created: 2026-04-06  
-Updated: 2026-12-05
+Updated: 2026-12-28
 
 ## How to read this matrix
 
@@ -36,8 +36,8 @@ Scenarios and the tests that claim them are listed by `uv run python scripts/req
 | SR-002 | Q&A with source references | UR-002 | FEAT-001 | SR-002 | VAL-SR-002 | [question-answering spec](../../openspec/specs/question-answering/spec.md); MVP step 2 |
 | SR-003 | Configurable retrieval modes | UR-002 | FEAT-001, FEAT-003 | SR-003 | VAL-SR-003 | [retrieval spec](../../openspec/specs/retrieval/spec.md) |
 | SR-004 | Versioned HTTP API | UR-002, UR-003 | FEAT-001 | [API_V1_SPEC.md](../technical/API_V1_SPEC.md) | VAL-SR-004 | [question-answering spec](../../openspec/specs/question-answering/spec.md), [document-ingestion spec](../../openspec/specs/document-ingestion/spec.md), [speech-to-text spec](../../openspec/specs/speech-to-text/spec.md), [health-readiness spec](../../openspec/specs/health-readiness/spec.md) |
-| SR-005 | Persistence of artefacts | UR-001 | FEAT-001, FEAT-005 | [VECTOR_STORE.md](../technical/VECTOR_STORE.md) | VAL-SR-005 | [document-ingestion spec](../../openspec/specs/document-ingestion/spec.md) (index survives a restart); deployment volumes verified manually |
-| SR-006 | Configurable models | UR-005 | FEAT-003 | [LLM.md](../technical/LLM.md), [EMBEDDING.md](../technical/EMBEDDING.md) | VAL-SR-006 | [llm-gateway spec](../../openspec/specs/llm-gateway/spec.md), [configuration spec](../../openspec/specs/configuration/spec.md); embedding model choice is defective ([#330](https://github.com/pkuppens/on_prem_rag/issues/330)) |
+| SR-005 | Persistence of artefacts | UR-001 | FEAT-001, FEAT-005 | [VECTOR_STORE.md](../technical/VECTOR_STORE.md) | VAL-SR-005 | [document-ingestion spec](../../openspec/specs/document-ingestion/spec.md) (index survives a restart), [conversation-history spec](../../openspec/specs/conversation-history/spec.md) (stored conversations and their retention), [user-administration spec](../../openspec/specs/user-administration/spec.md); deployment volumes verified manually |
+| SR-006 | Configurable models | UR-005 | FEAT-003 | [LLM.md](../technical/LLM.md), [EMBEDDING.md](../technical/EMBEDDING.md) | VAL-SR-006 | [llm-gateway spec](../../openspec/specs/llm-gateway/spec.md), [configuration spec](../../openspec/specs/configuration/spec.md) |
 | SR-007 | Authenticated access | UR-006 | FEAT-002, FEAT-006 | [SECURITY.md](../technical/SECURITY.md) | VAL-SR-007 | [authentication spec](../../openspec/specs/authentication/spec.md) (including the optional session check of the query service); auth service tests |
 | SR-008 | Health / readiness | UR-006 | FEAT-005 | [DEPLOYMENT.md](../DEPLOYMENT.md) | VAL-SR-008 | [health-readiness spec](../../openspec/specs/health-readiness/spec.md); [test_query_health_api.py](../../tests/test_query_health_api.py) |
 | SR-009 | Offline-first; optional externals bounded | UR-005 | EPIC-001, FEAT-003 | SR-009 | VAL-SR-009 | [llm-gateway spec](../../openspec/specs/llm-gateway/spec.md) (strict data sovereignty); offline operation verified manually |
@@ -58,7 +58,8 @@ Full list: [SOFTWARE_SUBSYSTEM_REQUIREMENTS.md](SOFTWARE_SUBSYSTEM_REQUIREMENTS.
 | SSR-API-001 | REST surface | SR-004 | VAL-SSR-API-001 | API contract tests of the specs listed at SR-004 |
 | SSR-UI-001 | Web UI | SR-010 | VAL-SSR-UI-001 | [FRONTEND_TESTS.md](../technical/FRONTEND_TESTS.md) |
 | SSR-AUTH-001 | Auth integration | SR-007 | VAL-SSR-AUTH-001 | [authentication spec](../../openspec/specs/authentication/spec.md) (including the optional session check of the query service); auth service tests |
-| SSR-SEC-001 | RBAC | SR-011 | VAL-SSR-SEC-001 | Not verified on the query path ([#264](https://github.com/pkuppens/on_prem_rag/issues/264)) |
+| SSR-SEC-001 | RBAC | SR-011 | VAL-SSR-SEC-001 | [access-control spec](../../openspec/specs/access-control/spec.md), applied when sign-in is required |
+| SSR-SEC-002 | Audit and transport | SR-011 | VAL-SSR-SEC-002 | [audit-trail spec](../../openspec/specs/audit-trail/spec.md). Transport security is not verified: it is left to the deployment ([ADR 0001](../adr/0001-security-controls-on-the-query-path.md)) |
 | SSR-EVAL-001 | Benchmarks | SR-012 | VAL-SSR-EVAL-001 | [retrieval-evaluation spec](../../openspec/specs/retrieval-evaluation/spec.md); [RAG_EVALUATION.md](../technical/RAG_EVALUATION.md) |
 | SSR-DEP-001 | Container topology | SR-005, SR-009 | VAL-SSR-DEP-001 | [TEST_DOCKER.md](../TEST_DOCKER.md), compose |
 

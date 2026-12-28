@@ -124,6 +124,22 @@ test.describe('React UI: upload, ask, cite', () => {
     await shot(page, '04-react-viewer');
   });
 
+  test('05 react chat: follow-up and new conversation', async () => {
+    await page.getByRole('button', { name: 'Chat', exact: true }).click();
+    const replies = page.getByTestId('chat-assistant');
+    for (const [index, message] of [SAMPLE_QUESTION, 'Can you say that in one sentence?'].entries()) {
+      await page.getByLabel('Message').fill(message);
+      await page.getByRole('button', { name: 'Send' }).click();
+      await expect(replies).toHaveCount(index + 1);
+      await page.getByLabel('Message').fill('next');
+      await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled({ timeout: LLM_TIMEOUT });
+    }
+    await shot(page, '05-react-chat');
+    await expect(replies.first()).not.toContainText("couldn't find");
+    await page.getByRole('button', { name: 'New conversation' }).click();
+    await expect(replies).toHaveCount(0);
+  });
+
 });
 
 test('06 streamlit RAG inspector: strategy controls and expandable sources', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { CssBaseline, ThemeProvider, createTheme, useMediaQuery, Box, Grid, Paper } from '@mui/material';
+import { CssBaseline, ThemeProvider, createTheme, useMediaQuery, Box, Grid, Paper, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { useMemo, useState } from 'react';
 import { ThemeTestPage } from './pages/ThemeTestPage';
 import { AuthProvider } from './components/auth/AuthContext';
@@ -7,6 +7,7 @@ import { ThemeSelector, type ThemeMode } from './components/theme/ThemeSelector'
 import { RAGParamsSelector } from './components/config/RAGParamsSelector';
 import { FileDropzone } from './components/upload/FileDropzone';
 import { UploadProgress } from './components/upload/UploadProgress';
+import { ChatPanel } from './components/chat/ChatPanel';
 import { QuerySection } from './components/query/QuerySection';
 import { SourcesSidebar } from './components/query/SourcesSidebar';
 import { DocumentPreview } from './components/preview/DocumentPreview';
@@ -56,6 +57,7 @@ interface EmbeddingResult {
 }
 
 function App() {
+  const [view, setView] = useState<'documents' | 'chat'>('documents');
   const [mode, setMode] = useState<ThemeMode>('light');
   const [paramSet, setParamSet] = useState<string>('fast');
   const [uploadProgress, setUploadProgress] = useState<UploadProgress>({});
@@ -270,23 +272,40 @@ function App() {
 
             {/* Right Area: DocumentPreview + Sources sidebar; stack on mobile */}
             <Grid size={{ xs: 12, lg: 9, xl: 10 }}>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, md: 8 }}>
-                  <DocumentPreview selectedResult={selectedResult} />
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={view}
+                onChange={(_, value) => value && setView(value)}
+                aria-label="View"
+                sx={{ mb: 2 }}
+              >
+                <ToggleButton value="documents">Documents</ToggleButton>
+                <ToggleButton value="chat">Chat</ToggleButton>
+              </ToggleButtonGroup>
+              {/* Both stay mounted, so switching views keeps the conversation and the open document. */}
+              <Box sx={{ display: view === 'chat' ? 'block' : 'none' }}>
+                <ChatPanel paramSet={paramSet} />
+              </Box>
+              <Box sx={{ display: view === 'documents' ? 'block' : 'none' }}>
+                <Grid container spacing={2}>
+                  <Grid size={{ xs: 12, md: 8 }}>
+                    <DocumentPreview selectedResult={selectedResult} />
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 4 }}>
+                    <Paper sx={{ p: 2, height: '100%', minHeight: { xs: 180, md: 200 } }}>
+                      <SourcesSidebar
+                        sources={sources}
+                        selectedIndex={selectedSourceIndex}
+                        onSourceSelect={(idx) => {
+                          setSelectedSourceIndex(idx);
+                          document.getElementById(`source-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        }}
+                      />
+                    </Paper>
+                  </Grid>
                 </Grid>
-                <Grid size={{ xs: 12, md: 4 }}>
-                  <Paper sx={{ p: 2, height: '100%', minHeight: { xs: 180, md: 200 } }}>
-                    <SourcesSidebar
-                      sources={sources}
-                      selectedIndex={selectedSourceIndex}
-                      onSourceSelect={(idx) => {
-                        setSelectedSourceIndex(idx);
-                        document.getElementById(`source-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                      }}
-                    />
-                  </Paper>
-                </Grid>
-              </Grid>
+              </Box>
             </Grid>
           </Grid>
         </Box>

@@ -111,6 +111,11 @@ and SHALL return the same fields as a question.
 - **WHEN** retrieval or the language model fails, or the model is not installed
 - **THEN** the response is 500, or 503 with remediation for a missing model
 
+#### Scenario: Retrieval settings in conversation
+
+- **WHEN** a client sends `strategy` and `params_name` with a conversation
+- **THEN** retrieval uses them
+
 ### Requirement: Streamed conversation
 
 `POST /api/v1/chat/stream` SHALL send server-sent events: the sources, then the answer as it is generated, then `done`.
@@ -170,3 +175,23 @@ clinician. Whether a model follows the instructions is not guaranteed. `POST /ap
 
 - **WHEN** `CHAT_PERSONA` has another value
 - **THEN** the service reports the setting instead of answering with the general behaviour
+
+### Requirement: Chat in the frontend
+
+The React frontend SHALL hold a multi-turn conversation through `POST /api/v1/chat/stream`, with the selected parameter
+set. The conversation is not saved.
+
+#### Scenario: Follow-up question in the frontend
+
+- **WHEN** a user asks a question, then a follow-up that refers to the first answer
+- **THEN** the request carries the earlier messages and the answer streams in with its sources
+
+#### Scenario: New conversation
+
+- **WHEN** the user starts a new conversation
+- **THEN** the earlier messages are no longer sent
+
+#### Scenario: Stream error
+
+- **WHEN** the stream reports an `error` event
+- **THEN** the chat shows an error message and the user can send again

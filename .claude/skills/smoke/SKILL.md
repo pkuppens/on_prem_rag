@@ -46,6 +46,7 @@ service logs in `tmp/debug/smoke/*.log`, traces of failed steps in `tmp/debug/sm
 | 2 | React upload | Drop `tests/fixtures/metformin_summary.txt`; progress row appears and clears when indexed | "Upload chunks, embeds and indexes the document locally in seconds." |
 | 3 | React ask | Answer, `Sources (n)` list citing the sample, numbered citation chips, voice input button | "Every answer is grounded: the numbered chips point at the exact chunks used, with similarity scores." |
 | 4 | React document viewer | Clicking source 1 renders the full document text | "Click a citation to verify the claim in the original document." |
+| 5 | React chat | Question and follow-up get answers, not the no-information reply; new conversation clears them | "Follow-ups work: the earlier messages go with each question." |
 | 6 | Streamlit RAG Inspector | Strategy selector, threshold and top-k sliders, answer with expandable source naming the sample | "A workbench to compare retrieval strategies: evidence, scores and timing per run." |
 | 8 | API docs | `/docs` lists `/api/v1/qa` | "Everything the UIs do is a documented REST API, so it integrates with existing hospital systems." |
 

@@ -2,7 +2,8 @@
 
 A test claims a scenario with ``@pytest.mark.requirement("<capability>", "<scenario name>")``. The capability is the
 folder name below ``openspec/specs/``; the scenario name is the text after ``#### Scenario:``. The marker may sit on a
-test function, a test class or in ``pytestmark``. Test files are read, not imported.
+test function, a test class or in ``pytestmark``. Test files are read, not imported. A frontend test claims a scenario
+with a comment line ``// requirement: <capability> / <scenario name>`` in ``src/frontend/tests``.
 
 Usage:
     uv run python scripts/requirement_trace.py
@@ -80,12 +81,25 @@ def read_references(tests_dir: Path) -> tuple[list[Reference], list[str]]:
     return references, errors
 
 
+def read_frontend_references(root: Path) -> list[Reference]:
+    """Return the requirement comments of the frontend tests."""
+    references: list[Reference] = []
+    for path in sorted((root / "src" / "frontend" / "tests").rglob("*.spec.ts")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            marker = line.strip().removeprefix("// requirement:")
+            if marker != line.strip():
+                capability, _, scenario = marker.partition("/")
+                location = f"{path.relative_to(root).as_posix()}:{number}"
+                references.append(Reference(capability.strip(), scenario.strip(), location))
+    return references
+
+
 def trace(root: Path = ROOT) -> Trace:
     """Match the scenarios under ``root/openspec/specs`` with the markers under ``root/tests``."""
     scenarios, spec_errors = read_scenarios(root / "openspec" / "specs")
     references, marker_errors = read_references(root / "tests")
     result = Trace(scenarios={key: [] for key in scenarios}, errors=spec_errors + marker_errors)
-    for reference in references:
+    for reference in references + read_frontend_references(root):
         key = (reference.capability, reference.scenario)
         if key in result.scenarios:
             result.scenarios[key].append(reference.location)

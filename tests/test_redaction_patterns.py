@@ -54,6 +54,21 @@ def test_street_address_is_masked_without_touching_the_next_word(address):
     assert redact(f"Adres: {address} is bekend") == "Adres: [ADRES] is bekend"
 
 
+@pytest.mark.requirement("privacy-redaction", "Phone number")
+@pytest.mark.parametrize(
+    "phone",
+    ["06-12345678", "0612345678", "+31 6 1234 5678", "0031612345678", "+31 (0)6 12345678", "020-1234567", "(020) 123 45 67"],
+)
+def test_phone_number_is_masked_whole(phone):
+    assert redact(f"Bel {phone} vandaag") == "Bel [TELEFOON] vandaag"
+
+
+@pytest.mark.requirement("privacy-redaction", "Clinical text is kept")
+@pytest.mark.parametrize("text", ["500 1000 2000", "ISBN 9780123456", "INR 0 10 20", "waarde 0.45 mmol"])
+def test_numbers_that_are_not_phone_numbers_are_kept(text):
+    assert redact(text) == text
+
+
 @pytest.mark.requirement("privacy-redaction", "Patient number")
 @pytest.mark.parametrize("number", ["patiëntnummer 12345", "patiëntnummer is 12345", "MRN: A123456", "dossiernr: 2024-001"])
 def test_patient_number_is_masked(number):

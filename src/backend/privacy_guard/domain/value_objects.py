@@ -213,7 +213,8 @@ PII_TYPES: dict[PIICategory, PIIType] = {
         cloud_safety=CloudSafety.NEVER,
         description="Dutch phone number",
         examples=("06-12345678", "+31 6 1234 5678", "020-1234567"),
-        pattern=r"(?:\+31|0)\s*(?:6|[1-9]\d)\s*[-\s]?\d{2,4}\s*[-\s]?\d{2,4}\s*[-\s]?\d{0,4}",
+        # Nine digits after the national 0 or the country code; never starting inside another number.
+        pattern=r"(?<![\w+])(?:(?:\+31|0031)(?:[ -]?\(0\))?|\(?0)(?:\)?[ -]?\d){9}(?!\d)",
         transform_token="[TELEFOON]",
     ),
     PIICategory.EMAIL: PIIType(

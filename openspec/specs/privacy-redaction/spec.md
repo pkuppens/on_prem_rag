@@ -64,6 +64,11 @@ surrounding clinical text unchanged.
 - **WHEN** a capitalised word remains in front of a replaced address
 - **THEN** a warning is reported without the text
 
+#### Scenario: Phone number
+
+- **WHEN** a Dutch phone number is written in national, `(020)`, `+31` or `0031` form
+- **THEN** it is replaced whole
+
 #### Scenario: Patient number
 
 - **WHEN** a patient or record number follows its label

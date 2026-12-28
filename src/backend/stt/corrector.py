@@ -249,6 +249,8 @@ class Corrector:
             response = self._client.generate(
                 model=self.model,
                 prompt=prompt,
+                # A thinking model (medgemma2) can spend the whole token budget before it answers.
+                think=False,
                 options={
                     "temperature": 0.1,  # Low temperature for consistent corrections
                     "top_p": 0.9,

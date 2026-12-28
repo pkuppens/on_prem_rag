@@ -69,6 +69,36 @@ def test_numbers_that_are_not_phone_numbers_are_kept(text):
     assert redact(text) == text
 
 
+@pytest.mark.requirement("privacy-redaction", "BSN")
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("BSN 123456782.", "BSN [BSN]."), ("code 12345678", "code 12345678"), ("code 1234567890", "code 1234567890")],
+    ids=["nine", "eight", "ten"],
+)
+def test_bsn(text, expected):
+    assert redact(text) == expected
+
+
+@pytest.mark.requirement("privacy-redaction", "E-mail address")
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("Mail j.de-vries+x@zorg.example.org.", "Mail [EMAIL]."), ("controle @ 14:00", "controle @ 14:00")],
+    ids=["address", "at-sign"],
+)
+def test_email_address(text, expected):
+    assert redact(text) == expected
+
+
+@pytest.mark.requirement("privacy-redaction", "Postal code")
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("Woont 1234 AB.", "Woont [REGIO]."), ("Woont 5678CD.", "Woont [REGIO]."), ("neemt 1000 mg in", "neemt 1000 mg in")],
+    ids=["spaced", "compact", "dosage"],
+)
+def test_postal_code(text, expected):
+    assert redact(text) == expected
+
+
 @pytest.mark.requirement("privacy-redaction", "Patient number")
 @pytest.mark.parametrize("number", ["patiëntnummer 12345", "patiëntnummer is 12345", "MRN: A123456", "dossiernr: 2024-001"])
 def test_patient_number_is_masked(number):

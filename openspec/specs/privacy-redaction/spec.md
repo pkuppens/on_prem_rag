@@ -15,7 +15,9 @@ Known limitations:
   `Mr.`, and English ages. After `dr.`, `drs.`, `prof.` and `mr.` the name needs a capital or a particle.
 - A capitalised word after a titled name is masked with it.
 - A street name with an unknown first part (`Anne Frankstraat`) is masked only partly; a warning is logged.
-- A duration (`10 jaar`) is masked like an age; any 9 digits count as a BSN.
+- A duration (`10 jaar`) is masked like an age; any 9 digits count as a BSN, and a BSN written with dots is not found.
+- Four digits before two capitals (`2023 IU`) are masked as a postal code.
+- Phone numbers outside the Netherlands are not recognised.
 
 ## Requirements
 
@@ -63,6 +65,21 @@ surrounding clinical text unchanged.
 
 - **WHEN** a capitalised word remains in front of a replaced address
 - **THEN** a warning is reported without the text
+
+#### Scenario: BSN
+
+- **WHEN** a number of nine digits stands on its own
+- **THEN** it is replaced, and numbers of eight or ten digits are not treated as a BSN
+
+#### Scenario: E-mail address
+
+- **WHEN** an e-mail address is present
+- **THEN** it is replaced, and an `@` in other text is unchanged
+
+#### Scenario: Postal code
+
+- **WHEN** a Dutch postal code is present, with or without a space
+- **THEN** it is replaced, and a dosage such as `1000 mg` is unchanged
 
 #### Scenario: Phone number
 

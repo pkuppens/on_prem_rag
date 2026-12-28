@@ -30,7 +30,7 @@ Test depth follows the impact of failure.
 | Risk tier | Areas | Coverage target | Scenarios |
 |---|---|---|---|
 | High | security and privacy, query, ingestion and persistence, memory isolation | >= 85% | every scenario tested, including negative ones |
-| Medium | agents, speech and realtime, LLM gateway, configuration | >= 80% | every scenario tested or a recorded reason |
+| Medium | speech and realtime, LLM gateway, configuration | >= 80% | every scenario tested or a recorded reason |
 | Low | evaluation, data analysis, utilities | >= 70%, or removed | main behaviour |
 
 The targets are goals (#261); the enforced floors are in `coverage_floors.toml`. For high-risk requirements, show once that

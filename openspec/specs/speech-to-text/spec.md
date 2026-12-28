@@ -28,6 +28,11 @@ the transcript for the given user role and conversation. It SHALL return both th
 - **WHEN** the conversation context or session metadata is not valid JSON of the expected shape
 - **THEN** the audio is transcribed without it
 
+#### Scenario: Changed measurement
+
+- **WHEN** the correction differs from the draft in a number, unit or period, other than in how a unit is spelled
+- **THEN** the corrected text equals the draft, no edits are reported and the correction says why it was rejected
+
 ### Requirement: Draft transcription
 
 `POST /api/v1/speech/transcribe/draft` SHALL return the uncorrected text, language, confidence and duration.

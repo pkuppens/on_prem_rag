@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from backend.stt.glossary import MedicalGlossary, get_glossary
+from backend.stt.measurement_guard import measurements
 from backend.stt.models import CorrectionConfig, CorrectionResult, UserRole
 
 logger = logging.getLogger(__name__)
@@ -259,6 +260,14 @@ class Corrector:
             response_text = response.get("response", "")
             corrected_text, edits, confidence = self._parse_llm_response(response_text, text)
 
+            rejected_reason = None
+            before, after = measurements(text), measurements(corrected_text)
+            if before != after:
+                # The values stay out of the log: they are patient data.
+                logger.warning("Correction rejected: it changed a number, unit or period")
+                rejected_reason = f"The correction changed numbers, units or periods: {' '.join(before)} -> {' '.join(after)}"
+                corrected_text, edits, confidence = text, [], 0.0
+
             # Find glossary matches in the corrected text
             glossary_matches = self.glossary.find_term(corrected_text) if self.glossary else []
 
@@ -270,6 +279,7 @@ class Corrector:
                 edits_made=edits,
                 correction_confidence=confidence,
                 glossary_matches=glossary_matches,
+                rejected_reason=rejected_reason,
             )
 
         except Exception as e:

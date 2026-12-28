@@ -11,7 +11,8 @@ data does. `DATA_SOVEREIGNTY_MODE=strict` rules out cloud models altogether.
 
 Known limitations:
 
-- A name without a title is not recognised, nor are `meneer`, `Dhr` without a period, or English titles and ages.
+- A name without a title is not recognised, nor are `meneer`, a title without its period, or English titles other than
+  `Mr.`, and English ages. After `dr.`, `drs.`, `prof.` and `mr.` the name needs a capital or a particle.
 - A capitalised word after a titled name is masked with it.
 - A street name with an unknown first part (`Anne Frankstraat`) is masked only partly; a warning is logged.
 - A duration (`10 jaar`) is masked like an age; any 9 digits count as a BSN.
@@ -45,7 +46,7 @@ surrounding clinical text unchanged.
 
 #### Scenario: Titled name
 
-- **WHEN** a name follows a title, with or without initials, particles or a second surname
+- **WHEN** a name follows `dhr.`, `mevr.`, `mw.`, `de heer`, `mevrouw`, `dr.`, `drs.`, `prof.` or `mr.`, also stacked, with or without initials, particles or a second surname
 - **THEN** the whole name is replaced
 
 #### Scenario: Age

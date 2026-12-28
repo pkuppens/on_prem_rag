@@ -124,10 +124,16 @@ _WORD_REST = r"[^\W\d_]*(?:['’-][^\W\d_]+)*"
 _CAPITAL = r"(?-i:[A-ZÀ-ÖØ-Þ])"
 _MONTHS = r"(?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)"
 
+# "dr." also means drops and "Dr." starts street names, so these titles need a name (capital or particle) that is not a
+# street with a house number.
+_NAME_AHEAD = r"(?=\s*(?:(?-i:[A-ZÀ-ÖØ-Þ])|(?:van|de|den|der|ter|ten|te|'t)[ \t]))"
+_NO_STREET_AHEAD = r"(?!\s*[^\W\d_]*(?:straat|weg|laan|plein|gracht|singel|kade|dijk|pad|hof|steeg|dreef|park|markt)[ \t]+\d)"
+_TITLE = r"(?:\b(?:dhr\.|mevr\.|mw\.|de heer|mevrouw)|\b(?:dr|drs|prof|mr)\." + _NAME_AHEAD + _NO_STREET_AHEAD + r")"
+
 # A title, then initials, particles and one word in any case, then any further capitalised words. Over-masks a capitalised
 # word that follows the name, which is preferred over leaking a second surname.
 _NAME_PATTERN = (
-    r"(?:dhr\.|mevr\.|de heer|mevrouw)\s+"
+    r"(?:" + _TITLE + r"\s*)+"
     r"(?:[A-Z]\.[ \t]*)*" + _PARTICLES + r"[^\W\d_]" + _WORD_REST + r"(?:[ \t]+" + _PARTICLES + _CAPITAL + _WORD_REST + r")*"
 )
 

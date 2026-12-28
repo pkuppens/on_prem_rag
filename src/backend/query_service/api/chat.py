@@ -6,6 +6,7 @@ Implements POST /api/v1/chat with message history and SSE streaming.
 
 import json
 from collections.abc import Callable, Generator, Iterator
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -55,6 +56,13 @@ class ChatRequest(BaseModel):
     direct: bool = Field(
         default=False,
         description="When True (stream only), skip RAG retrieval and stream LLM response directly.",
+    )
+    strategy: Literal["dense", "sparse", "hybrid", "bm25"] | None = Field(
+        default=None, description="Retrieval strategy; the configured default when omitted."
+    )
+    params_name: str | None = Field(
+        default=None,
+        description="Parameter set to retrieve with; its embedding model decides which documents are found.",
     )
     conversation_id: str | None = Field(
         default=None,
@@ -134,6 +142,8 @@ async def chat(payload: ChatRequest) -> ChatResponse:
             top_k=payload.top_k,
             similarity_threshold=payload.similarity_threshold,
             query_id=query_id,
+            params_name=payload.params_name,
+            strategy=payload.strategy,
         )
 
         if not chunks:
@@ -188,6 +198,8 @@ def _stream_chat_events(
     top_k: int,
     similarity_threshold: float,
     direct: bool,
+    params_name: str | None = None,
+    strategy: str | None = None,
 ) -> Generator[str, None, None]:
     """Yield the source and answer events of a chat response."""
     if direct:
@@ -200,7 +212,12 @@ def _stream_chat_events(
 
     query_id = new_query_id()
     chunks = orchestrator.retrieve_relevant_chunks(
-        question, top_k=top_k, similarity_threshold=similarity_threshold, query_id=query_id
+        question,
+        top_k=top_k,
+        similarity_threshold=similarity_threshold,
+        query_id=query_id,
+        params_name=params_name,
+        strategy=strategy,
     )
     if not chunks:
         yield _format_sse({"type": "answer", "content": _no_information()})
@@ -222,13 +239,15 @@ def _stream_chat_response(
     *,
     direct: bool = False,
     conversation_id: str | None = None,
+    params_name: str | None = None,
+    strategy: str | None = None,
 ) -> Generator[str, None, None]:
     """Yield SSE events for a streaming chat response; the last event is always ``done``."""
     llm_config = get_llm_config()
     logger.info("Chat stream started", question=question, backend=llm_config.backend_model_pair, direct=direct)
     answer: list[str] = []
     try:
-        for event in _stream_chat_events(question, history, top_k, similarity_threshold, direct):
+        for event in _stream_chat_events(question, history, top_k, similarity_threshold, direct, params_name, strategy):
             data = json.loads(event.removeprefix("data: "))
             if data["type"] in ("token", "answer"):
                 answer.append(data["content"])
@@ -267,6 +286,8 @@ async def chat_stream(payload: ChatRequest) -> StreamingResponse:
             similarity_threshold=payload.similarity_threshold,
             direct=payload.direct,
             conversation_id=payload.conversation_id,
+            params_name=payload.params_name,
+            strategy=payload.strategy,
         ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},

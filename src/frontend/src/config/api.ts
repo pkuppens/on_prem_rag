@@ -73,6 +73,7 @@ export const API_ENDPOINTS = {
   // Question answering (hybrid retrieval)
   ASK: '/api/v1/qa',
   ASK_VOICE: '/api/v1/qa/voice',
+  CHAT_STREAM: '/api/v1/chat/stream',
   // Speech-to-text
   STT: {
     TRANSCRIBE: '/api/v1/speech/transcribe',
@@ -171,6 +172,10 @@ export class ApiUrlBuilder {
     return this.buildUrl(API_ENDPOINTS.ASK);
   }
 
+  getChatStreamUrl(): string {
+    return this.buildUrl(API_ENDPOINTS.CHAT_STREAM);
+  }
+
   getAskVoiceUrl(): string {
     return this.buildUrl(API_ENDPOINTS.ASK_VOICE);
   }
@@ -240,6 +245,7 @@ export const apiUrls = {
    * Get ask (QA with hybrid retrieval) URL
    */
   ask: () => apiUrlBuilder.getAskUrl(),
+  chatStream: () => apiUrlBuilder.getChatStreamUrl(),
 
   askVoice: () => apiUrlBuilder.getAskVoiceUrl(),
 

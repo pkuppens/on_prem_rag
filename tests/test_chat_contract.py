@@ -64,6 +64,15 @@ class TestAnswerInConversation:
         prompt = service.llm.generate.call_args.args[0]
         assert "I take ibuprofen." in prompt and "One tablet daily." in prompt
 
+    @pytest.mark.requirement("question-answering", "Retrieval settings in conversation")
+    @pytest.mark.parametrize("path", [CHAT, STREAM])
+    def test_retrieval_settings(self, service, path):
+        with patch.object(QueryOrchestrator, "retrieve_relevant_chunks", return_value=[]) as retrieve:
+            service.client.post(path, json={"messages": CONVERSATION, "strategy": "hybrid", "params_name": "rag"})
+
+        assert retrieve.call_args.kwargs["strategy"] == "hybrid"
+        assert retrieve.call_args.kwargs["params_name"] == "rag"
+
     @pytest.mark.requirement("question-answering", "Conversation without a question")
     @pytest.mark.parametrize("path", [CHAT, STREAM])
     @pytest.mark.parametrize(

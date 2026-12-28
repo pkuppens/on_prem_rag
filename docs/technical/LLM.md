@@ -208,3 +208,8 @@ Provider-specific API keys (LiteLLM reads these):
 
 - [src/backend/rag_pipeline/config/llm_config.py](../../src/backend/rag_pipeline/config/llm_config.py) - LLM_BACKEND/LLM_MODEL config resolution
 - [src/backend/rag_pipeline/core/llm_providers.py](../../src/backend/rag_pipeline/core/llm_providers.py) - Provider abstraction, LiteLLM integration, factory
+
+## MedGemma 2 (opt-in)
+
+`LLM_BACKEND=ollama LLM_MODEL=medgemma2:e4b` (`ollama pull medgemma2:e4b`, 6.6 GB; about 5 GB of GPU memory). Not the
+default, and restricted by Google's HAI-DEF terms; see [MEDGEMMA2_EVALUATION.md](MEDGEMMA2_EVALUATION.md).

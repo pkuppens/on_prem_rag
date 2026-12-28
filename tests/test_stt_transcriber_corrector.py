@@ -234,6 +234,7 @@ class TestCorrectorCorrect:
         assert result.corrected_text == "hartslag"
         assert result.correction_confidence == 0.95
         prompt = corrector._client.generate.call_args.kwargs["prompt"]
+        assert corrector._client.generate.call_args.kwargs["think"] is False, "thinking can use up the answer's token budget"
         assert "hart slag" in prompt
         assert "RECENTE GESPREKSCONTEXT" in prompt
 

@@ -14,7 +14,7 @@
 access_control = 98
 audit_trail = 89
 auth_service = 91
-data_analysis = 79
+data_analysis = 81
 evaluation = 97
 guardrails = 86
 ingestion = 91

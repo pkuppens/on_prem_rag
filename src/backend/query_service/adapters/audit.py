@@ -59,6 +59,9 @@ class AuditTrailAdapter(IAuditTrail):
     def log_error(self, query_id: str, error_type: str, stage: str) -> None:
         self._record(QueryEventEntry(event="error", query_id=query_id, error_type=error_type, stage=stage))
 
+    def log_access_denied(self, resource_id: str) -> None:
+        self._record(QueryEventEntry(event="denied", query_id=resource_id, stage="conversation"))
+
     def _record(self, entry: QueryEventEntry) -> None:
         if self._store is None and _switched_off():
             return

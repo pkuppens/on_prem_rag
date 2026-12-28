@@ -29,3 +29,7 @@ class IAuditTrail(ABC):
     @abstractmethod
     def log_error(self, query_id: str, error_type: str, stage: str) -> None:
         """Record that answering failed at ``stage`` ("retrieval" or "generation")."""
+
+    @abstractmethod
+    def log_access_denied(self, resource_id: str) -> None:
+        """Record that someone asked for a conversation of another user."""

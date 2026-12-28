@@ -1,7 +1,6 @@
 """Anti-Corrosion Layer adapter to the Privacy Guard BC.
 
-Translates Query Service sanitization requests into Privacy Guard
-BC types (AnonymizedText, PIIDetection) and converts results back.
+Applies the Privacy Guard patterns (``PII_TYPES``) to Query Service sanitization requests.
 """
 
 from __future__ import annotations
@@ -11,7 +10,7 @@ import re
 from typing import Any
 
 from backend.llm_gateway.infrastructure.config import CLOUD_BACKENDS, get_llm_config
-from backend.privacy_guard.domain.value_objects import AnonymizedText, CloudSafety, PIICategory, PIIType, hash_text
+from backend.privacy_guard.domain.value_objects import CloudSafety, PIICategory, PIIType, hash_text
 from backend.query_service.ports.privacy import IPrivacySanitizer
 from backend.rag_pipeline.utils.logging import StructuredLogger
 

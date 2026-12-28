@@ -56,6 +56,10 @@ uv run python scripts/requirement_trace.py   # scenarios per capability, and tho
 The report is added to the CI unit job summary. A scenario without a test is listed there. A marker that matches no
 scenario fails the report and the unit tests, so renaming a scenario means updating its tests.
 
+Derive tests from requirements and spec scenarios, not from uncovered lines. A declarative rule table (redaction
+patterns, role policies) counts as covered as soon as it is imported, so it needs one positive and one negative case per
+rule.
+
 ## Doctests
 
 Small internal logic can be tested next to the code. Only the modules listed in `DOCTEST_MODULES` in

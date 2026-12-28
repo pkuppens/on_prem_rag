@@ -35,3 +35,10 @@ name modules that this triage removes; they are not evidence of use.
 | `rag_pipeline/evaluation/*` | none; `evaluate-rag` runs `backend.evaluation.cli` | delete | #300 |
 | `rag_pipeline/utils/progress_notifier.py` | none | delete | #300 |
 | `memory/{access_control,entity_store,session_store,vector_memory}.py` | tests only | delete; tests import the canonical modules | #300 |
+
+## privacy_guard (#400, 2026-12-28)
+
+Deleted, because nothing in production called them: `Transformation`, `AnonymizedText`, `CloudEligibility`,
+`PIIDetection`, `get_pii_type`, `age_to_decade`, `postal_code_to_region`, the `PIICategory` helper properties and
+`privacy_guard/infrastructure/llm_prompts.py`. The prompt templates for local-model PII detection stay in git history; a
+local-model check for better recall would be a new decision (#264).

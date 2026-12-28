@@ -7,9 +7,35 @@ orchestrator focused on workflow coordination.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from backend.query_service.domain.value_objects import ConversationContext
+
+PERSONAS = ("general", "medical")
+
+MEDICAL_INSTRUCTIONS = (
+    "You are a medical information assistant.\n"
+    "- Answer only from the context below. Do not use other knowledge.\n"
+    "- If the context does not contain the answer, say that you do not know and do not guess.\n"
+    "- If the user describes symptoms that may be an emergency, first advise to call the emergency number (112) "
+    "or to contact a clinician at once.\n"
+    "- Answer in the language of the question."
+)
+
+URGENT_ADVICE = "If this may be urgent, call the emergency number (112) or contact a clinician at once."
+
+
+def chat_persona() -> str:
+    """``CHAT_PERSONA``: ``general`` (default) or ``medical``.
+
+    Raises:
+        ValueError: If the setting has another value.
+    """
+    persona = (os.getenv("CHAT_PERSONA") or "general").strip().lower()
+    if persona not in PERSONAS:
+        raise ValueError(f"CHAT_PERSONA must be one of {', '.join(PERSONAS)}")
+    return persona
 
 
 class PromptBuilder:
@@ -23,6 +49,10 @@ class PromptBuilder:
     """
 
     SYSTEM_TEMPLATE: str = "Based on the following context from uploaded documents, please answer the question."
+
+    def __init__(self, *, conversational: bool = False) -> None:
+        """``conversational`` prompts follow ``CHAT_PERSONA``; question prompts do not."""
+        self._conversational = conversational
 
     def build_qa_prompt(
         self,
@@ -44,7 +74,8 @@ class PromptBuilder:
         history_section = self._format_history(conversation_history)
 
         parts = []
-        parts.append(self.SYSTEM_TEMPLATE)
+        medical = self._conversational and chat_persona() == "medical"
+        parts.append(MEDICAL_INSTRUCTIONS if medical else self.SYSTEM_TEMPLATE)
 
         if history_section:
             parts.append(history_section)

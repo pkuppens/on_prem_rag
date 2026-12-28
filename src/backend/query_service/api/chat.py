@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from backend.query_service.adapters.audit import AuditTrailAdapter
 from backend.query_service.adapters.privacy_guard import redact_for_cloud
+from backend.query_service.application.prompt_builder import URGENT_ADVICE, PromptBuilder, chat_persona
 from backend.query_service.application.query_orchestrator import QueryOrchestrator, new_query_id
 from backend.rag_pipeline.config.llm_config import get_llm_config
 from backend.rag_pipeline.core.llm_providers import ModelNotFoundError
@@ -28,7 +29,10 @@ logger = StructuredLogger(__name__)
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
 NO_INFORMATION = "I couldn't find relevant information to answer your question."
 
-orchestrator = QueryOrchestrator(audit_trail=AuditTrailAdapter(), prompt_filter=redact_for_cloud)
+chat_persona()  # fail at start-up on a misspelled CHAT_PERSONA
+orchestrator = QueryOrchestrator(
+    audit_trail=AuditTrailAdapter(), prompt_filter=redact_for_cloud, prompt_builder=PromptBuilder(conversational=True)
+)
 
 
 class ChatMessage(BaseModel):
@@ -56,6 +60,11 @@ class ChatRequest(BaseModel):
         default=None,
         description="Continue a stored conversation: earlier messages come from the store, only the last message is used.",
     )
+
+
+def _no_information() -> str:
+    """The answer when nothing is retrieved; the model is not called, so urgent advice has to be in the text."""
+    return f"{NO_INFORMATION} {URGENT_ADVICE}" if chat_persona() == "medical" else NO_INFORMATION
 
 
 def _history(payload: ChatRequest) -> list[dict[str, str]]:
@@ -128,9 +137,10 @@ async def chat(payload: ChatRequest) -> ChatResponse:
         )
 
         if not chunks:
-            _remember(payload.conversation_id, question, NO_INFORMATION)
+            answer = _no_information()
+            _remember(payload.conversation_id, question, answer)
             return ChatResponse(
-                answer=NO_INFORMATION,
+                answer=answer,
                 sources=[],
                 confidence="low",
                 chunks_retrieved=0,
@@ -193,7 +203,7 @@ def _stream_chat_events(
         question, top_k=top_k, similarity_threshold=similarity_threshold, query_id=query_id
     )
     if not chunks:
-        yield _format_sse({"type": "answer", "content": NO_INFORMATION})
+        yield _format_sse({"type": "answer", "content": _no_information()})
         yield _format_sse({"type": "sources", "sources": [], "chunks_retrieved": 0})
         return
 
@@ -242,6 +252,9 @@ async def chat_stream(payload: ChatRequest) -> StreamingResponse:
     question = last_msg.content.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Last message content must not be empty")
+
+    if payload.direct and chat_persona() == "medical":
+        raise HTTPException(status_code=400, detail="Direct mode is not available with CHAT_PERSONA=medical")
 
     history = _history(payload)
     get_metrics().record_query()

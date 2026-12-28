@@ -134,3 +134,39 @@ and SHALL return the same fields as a question.
 
 - **WHEN** retrieval or generation fails after the stream has started
 - **THEN** an `error` event reports an internal error without the exception text and `done` still follows
+
+### Requirement: Medical conversation
+
+With `CHAT_PERSONA=medical` (default `general`) the chat routes SHALL instruct the language model to answer only from the
+retrieved passages, to say when they do not hold the answer, and to refer urgent symptoms to emergency services or a
+clinician. Whether a model follows the instructions is not guaranteed. `POST /api/v1/qa` is not affected.
+
+#### Scenario: Answer from sources only
+
+- **WHEN** the retrieved chunks do not contain the answer
+- **THEN** the model is instructed to say so and not to guess
+
+#### Scenario: Urgent symptoms
+
+- **WHEN** the user describes symptoms that suggest an emergency
+- **THEN** the model is instructed to advise contacting emergency services or a clinician
+
+#### Scenario: Urgent advice without sources
+
+- **WHEN** nothing is retrieved
+- **THEN** the fixed answer also advises what to do when the matter is urgent
+
+#### Scenario: Identifiers in a question
+
+- **WHEN** a message holds a BSN or a titled name and the model is a cloud model
+- **THEN** it is redacted before leaving the system ([privacy-redaction](../privacy-redaction/spec.md), with its limitations)
+
+#### Scenario: No direct answers
+
+- **WHEN** a client asks for `direct` mode
+- **THEN** the response is 400 and the model is not called
+
+#### Scenario: Unknown persona
+
+- **WHEN** `CHAT_PERSONA` has another value
+- **THEN** the service reports the setting instead of answering with the general behaviour

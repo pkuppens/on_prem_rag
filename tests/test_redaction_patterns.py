@@ -27,6 +27,12 @@ def redact(text: str) -> str:
         "mevr. van der Berg",
         "De heer Van 't Hof",
         "mevrouw jansen",
+        "Mw. Jansen",
+        "mw. J. de Vries",
+        "Dr. Jansen",
+        "drs. Bakker",
+        "Prof. Dr. de Groot",
+        "Mr. Smit",
     ],
 )
 def test_titled_name_is_masked_whole(name):
@@ -40,7 +46,10 @@ def test_age_is_masked(age):
 
 
 @pytest.mark.requirement("privacy-redaction", "Street address")
-@pytest.mark.parametrize("address", ["Hoofdstraat 12", "Kerkweg 45a", "Kerkweg 45 a", "Van Goghplein 7", "Prins Hendrikkade 20"])
+@pytest.mark.parametrize(
+    "address",
+    ["Hoofdstraat 12", "Kerkweg 45a", "Kerkweg 45 a", "Van Goghplein 7", "Prins Hendrikkade 20", "Dr. Schaepmanstraat 12"],
+)
 def test_street_address_is_masked_without_touching_the_next_word(address):
     assert redact(f"Adres: {address} is bekend") == "Adres: [ADRES] is bekend"
 
@@ -66,7 +75,8 @@ def test_date_gets_the_matching_placeholder(text, expected):
 
 @pytest.mark.requirement("privacy-redaction", "Clinical text is kept")
 @pytest.mark.parametrize(
-    "text", ["1000 mg paracetamol", "in 2024 is gestart", "het dossier bevat niets", "de patiëntidentificatie ontbreekt"]
+    "text",
+    ["1000 mg paracetamol", "in 2024 is gestart", "het dossier bevat niets", "de patiëntidentificatie ontbreekt", "3 dr. per dag"],
 )
 def test_clinical_text_is_kept(text):
     assert redact(text) == text
